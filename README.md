@@ -62,7 +62,7 @@ The easiest way to convert an existing RE4 Remake mod folder or archive into a P
 
 > **Design philosophy (Mod vs. Pack)**: Unlike traditional Fluffy mods that bundle an entire body/hair/outfit into monolithic slot swaps, Rustic Packs are designed for **runtime mix-and-match** (`outfit`, reusable `parts`, `options`, and `resource`). Simple mods convert directly at the manifest/file level; monolithic character mods may need **Blender** (with RE Mesh Editor) to split merged meshes into independent reusable parts before packaging.
 
-For manual authoring, the release archive also includes `re4r-pack.exe`, example templates, and authoring guides under `reframework/data/rustic-trainer/pack-authoring/`:
+For manual authoring, the full GitHub release archive also includes `re4r-pack.exe`, example templates, and authoring guides under `reframework/data/rustic-trainer/pack-authoring/` *(the Nexus Mods archive omits `.exe` helpers due to upload rules — paste pack paths directly or grab the full archive from [GitHub Releases](https://github.com/haohaaaa/rustic-trainer/releases/latest) for `re4r-pack.exe` and the GUI path picker)*:
 
 - [Pack authoring workflow](docs/pack-authoring-WORKFLOW.md)
 - [Pack authoring CLI](docs/pack-authoring-cli-SPEC.md)

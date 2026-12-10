@@ -203,7 +203,13 @@ fn ai_pack_prompt(lang: &str, library_dir: &str) -> String {
         .unwrap_or_else(|| {
             std::path::PathBuf::from("reframework/data/rustic-trainer/pack-authoring")
         });
-    i18n::ai_pack_prompt(lang, &authoring.display().to_string(), library_dir)
+    let mut prompt = i18n::ai_pack_prompt(lang, &authoring.display().to_string(), library_dir);
+    if !authoring.join("re4r-pack.exe").is_file() {
+        prompt.push_str(
+            "\n\nNote: re4r-pack.exe is omitted in the Nexus Mods package; validate generated manifests against the bundled schemas under docs/ (pack-protocol-v3.schema.json and character-outfit-v5.schema.json), or download the full archive from https://github.com/haohaaaa/rustic-trainer/releases/latest for re4r-pack.exe.",
+        );
+    }
+    prompt
 }
 
 fn draw_library_header(ui: &mut Ui, state: &mut UiState<'_>, view: &PackView) {
@@ -237,7 +243,7 @@ fn draw_library_header(ui: &mut Ui, state: &mut UiState<'_>, view: &PackView) {
             if ui
                 .add(Button::new((egui_phosphor::regular::COPY, label)))
                 .on_hover_text(
-                    "Copy a ready-to-paste prompt pointing AI agents to the bundled pack-authoring docs, examples, and re4r-pack.exe.",
+                    "Copy a ready-to-paste prompt pointing AI agents to the bundled pack-authoring docs, schemas, examples, and CLI.",
                 )
                 .clicked()
             {

@@ -62,7 +62,7 @@
 
 > **设计哲学（传统 Mod vs. Pack）**：传统 Fluffy Mod 往往把全身/发型/服装打包成整包替换，而 Rustic Pack 主打**运行时跨包混搭**（`outfit`、可复用 `parts`、`options` 与 `resource`）。结构清晰的 Mod 可直接按文件/清单转换；若原 Fluffy Mod 是整块合并的单体模型，则建议先用 **Blender**（配合 RE Mesh Editor）按头、发、服装、配件拆分为独立部件网格再打包。
 
-如需手动制作或深入定制，发布压缩包已在 `reframework/data/rustic-trainer/pack-authoring/` 目录内附带 `re4r-pack.exe`、示例模板与制作指南：
+如需手动制作或深入定制，GitHub 完整发布包已在 `reframework/data/rustic-trainer/pack-authoring/` 目录内附带 `re4r-pack.exe`、示例模板与制作指南*（Nexus Mods 版因平台上传限制不含 `.exe` 辅助程序；在 Nexus 版中可直接粘贴 Pack 路径，如需 `re4r-pack.exe` 或图形化路径选择器请从 [GitHub Releases](https://github.com/haohaaaa/rustic-trainer/releases/latest) 下载完整包）*：
 
 - [Pack 制作流程](docs/pack-authoring-WORKFLOW.md)
 - [Pack 作者 CLI 说明](docs/pack-authoring-cli-SPEC.md)
