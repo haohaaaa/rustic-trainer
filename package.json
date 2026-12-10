@@ -1,0 +1,31 @@
+{
+  "name": "rustic-trainer",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "packageManager": "pnpm@12.28.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx scripts/re4r-dev.ts",
+    "package": "tsx scripts/package-rustic-trainer.ts",
+    "release": "tsx scripts/package-rustic-trainer.ts --publish",
+    "debug": "tsx scripts/re4r-debug.ts",
+    "docs:check": "tsx docs/meta/tools/docs.ts check",
+    "typecheck": "tsc --noEmit",
+    "test:ts": "tsx --test \"tests/*.test.ts\" \"docs/meta/tools/docs-markdown.test.ts\"",
+    "test:rust": "cargo test --locked --quiet",
+    "test": "pnpm test:rust && pnpm test:ts",
+    "lint:rust": "cargo clippy --all-targets -- -D warnings",
+    "lint": "pnpm lint:rust && pnpm typecheck && pnpm docs:check"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "cheerio": "^1.2.0",
+    "execa": "^10.2.1",
+    "monaco-editor": "^0.58.0",
+    "trash": "^10.1.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "zod": "^4.6.7"
+  }
+}

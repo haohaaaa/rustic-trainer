@@ -1,0 +1,1 @@
+Replace with real character-appropriate hair assets and verify native slot keys.

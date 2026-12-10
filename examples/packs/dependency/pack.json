@@ -1,0 +1,40 @@
+{
+  "schema": 3,
+  "id": "example-dependency",
+  "name": "Example cross-pack outfit (template)",
+  "version": "1.0.0",
+  "dependencies": { "example-parts": ["^1.0.0"] },
+  "extensionsUsed": ["std.character_outfit.v5"],
+  "extensionsRequired": ["std.character_outfit.v5"],
+  "layers": {
+    "clothes": {
+      "files": { "_example/clothes.pfb.17": "assets/placeholder.txt" }
+    }
+  },
+  "extensions": {
+    "official": {
+      "std.character_outfit.v5": {
+        "parts": {
+          "clothes": {
+            "pfb": "_example/clothes.pfb",
+            "preview": [],
+            "compatible_profiles": ["example-parts:body"],
+            "layers": ["clothes"]
+          }
+        },
+        "entries": [
+          {
+            "id": "default",
+            "label": "Example cross-pack outfit",
+            "targets": ["player", "partner"],
+            "appearance": { "kind": 110000, "profile": "example-parts:body" },
+            "equip": {
+              "mode": "compose",
+              "base_parts": ["example-parts:body", "clothes"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

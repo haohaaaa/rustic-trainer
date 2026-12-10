@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RE4R Character Outfits v5 for Pack Schema 3",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "parts": {
+      "type": "object",
+      "propertyNames": { "$ref": "pack-protocol-v3.schema.json#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/part" },
+      "minProperties": 1
+    },
+    "part_sets": {
+      "type": "object",
+      "propertyNames": { "$ref": "pack-protocol-v3.schema.json#/$defs/id" },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 2,
+        "uniqueItems": true,
+        "items": { "$ref": "pack-protocol-v3.schema.json#/$defs/id" }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "anyOf": [
+    {
+      "required": ["parts"]
+    },
+    {
+      "required": ["entries"]
+    }
+  ],
+  "$defs": {
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pfb", "preview"],
+      "properties": {
+        "pfb": {
+          "allOf": [
+            { "$ref": "pack-protocol-v3.schema.json#/$defs/relativePath" },
+            { "pattern": "\\.[pP][fF][bB]$" }
+          ]
+        },
+        "label": { "type": "string", "pattern": "\\S" },
+        "preview": { "$ref": "pack-protocol-v3.schema.json#/$defs/preview" },
+        "key": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "initial_parts_off": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+        },
+        "layers": { "$ref": "pack-protocol-v3.schema.json#/$defs/references" },
+        "strands": { "type": "boolean" },
+        "provides_profile": { "$ref": "#/$defs/profile" },
+        "compatible_profiles": { "$ref": "#/$defs/profiles" }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "targets", "equip"],
+      "properties": {
+        "id": { "$ref": "pack-protocol-v3.schema.json#/$defs/id" },
+        "label": { "type": "string", "pattern": "\\S" },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["player", "partner"]
+          }
+        },
+        "equip": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mode"],
+              "properties": {
+                "mode": { "const": "compose" },
+                "base_parts": {
+                  "$ref": "pack-protocol-v3.schema.json#/$defs/references"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mode"],
+              "properties": {
+                "mode": { "const": "vanilla_preset" },
+                "preset_id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4294967295
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mode", "variants"],
+              "properties": {
+                "mode": { "const": "patch" },
+                "variants": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/variant" }
+                }
+              }
+            }
+          ]
+        },
+        "appearance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+            "profile": { "$ref": "#/$defs/profile" }
+          }
+        },
+        "preview": { "$ref": "pack-protocol-v3.schema.json#/$defs/preview" },
+        "dependencies": {
+          "$ref": "pack-protocol-v3.schema.json#/$defs/dependencies"
+        },
+        "base_layers": {
+          "$ref": "pack-protocol-v3.schema.json#/$defs/references"
+        },
+        "groups": {
+          "type": "array",
+          "items": { "$ref": "pack-protocol-v3.schema.json#/$defs/entryGroup" }
+        },
+        "rules": {
+          "type": "array",
+          "items": { "$ref": "pack-protocol-v3.schema.json#/$defs/entryRule" }
+        },
+        "presets": {
+          "type": "array",
+          "items": { "$ref": "pack-protocol-v3.schema.json#/$defs/preset" }
+        },
+        "recommended": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "skeleton": { "type": "string", "pattern": "\\S" },
+            "motion_bank": { "type": "string", "pattern": "\\S" },
+            "action_voice": { "type": "string", "pattern": "\\S" }
+          },
+          "minProperties": 1
+        }
+      }
+    },
+    "edit": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "part"],
+          "properties": {
+            "op": { "const": "add" },
+            "part": { "$ref": "pack-protocol-v3.schema.json#/$defs/reference" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "slot"],
+          "properties": {
+            "op": { "const": "hide" },
+            "slot": { "$ref": "#/$defs/slot" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "slot", "part"],
+          "properties": {
+            "op": { "const": "replace" },
+            "slot": { "$ref": "#/$defs/slot" },
+            "part": { "$ref": "pack-protocol-v3.schema.json#/$defs/reference" }
+          }
+        }
+      ]
+    },
+    "slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "properties": {
+        "key": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "pfb": {
+          "allOf": [
+            { "$ref": "pack-protocol-v3.schema.json#/$defs/relativePath" },
+            { "pattern": "\\.[pP][fF][bB]$" }
+          ]
+        }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "edits"],
+      "properties": {
+        "id": { "$ref": "pack-protocol-v3.schema.json#/$defs/id" },
+        "label": { "type": "string", "pattern": "\\S" },
+        "match": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "character_kinds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              }
+            },
+            "appearance_kinds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              }
+            }
+          }
+        },
+        "compatible_profiles": { "$ref": "#/$defs/profiles" },
+        "dependencies": {
+          "$ref": "pack-protocol-v3.schema.json#/$defs/dependencies"
+        },
+        "layers": { "$ref": "pack-protocol-v3.schema.json#/$defs/references" },
+        "edits": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/edit" }
+        }
+      }
+    },
+    "profile": { "type": "string", "pattern": "^[a-z0-9_-]+:[a-z0-9_-]+$" },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/profile" }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parts"],
+      "properties": {
+        "parts": { "$ref": "pack-protocol-v3.schema.json#/$defs/references" }
+      }
+    }
+  }
+}

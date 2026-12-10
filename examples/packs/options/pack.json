@@ -1,0 +1,33 @@
+{
+  "schema": 3,
+  "id": "example-options",
+  "name": "Example options (template)",
+  "version": "1.0.0",
+  "layers": {
+    "default": {
+      "files": { "_example/options.tex.143221013": "assets/placeholder.txt" }
+    },
+    "alternate": {
+      "files": { "_example/options.tex.143221013": "assets/alternate.txt" }
+    }
+  },
+  "groups": [
+    {
+      "id": "color",
+      "label": "Color",
+      "mode": "single",
+      "default": "default",
+      "options": [
+        { "id": "default", "label": "Default", "layers": ["default"] },
+        { "id": "alternate", "label": "Alternate", "layers": ["alternate"] }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "alternate",
+      "label": "Alternate color",
+      "selections": { "color": "alternate" }
+    }
+  ]
+}

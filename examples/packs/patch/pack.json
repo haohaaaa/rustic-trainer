@@ -1,0 +1,53 @@
+{
+  "schema": 3,
+  "id": "example-patch",
+  "name": "Example character variants (template)",
+  "version": "1.0.0",
+  "layers": {
+    "hair": { "files": { "_example/hair.pfb.17": "assets/placeholder.txt" } }
+  },
+  "extensionsUsed": ["std.character_outfit.v5"],
+  "extensionsRequired": ["std.character_outfit.v5"],
+  "extensions": {
+    "official": {
+      "std.character_outfit.v5": {
+        "parts": {
+          "hair": {
+            "pfb": "_example/hair.pfb",
+            "preview": [],
+            "layers": ["hair"],
+            "key": 107
+          }
+        },
+        "entries": [
+          {
+            "id": "default",
+            "label": "Example hair",
+            "targets": ["player", "partner"],
+            "equip": {
+              "mode": "patch",
+              "variants": [
+                {
+                  "id": "ashley",
+                  "label": "Ashley",
+                  "match": { "appearance_kinds": [110000] },
+                  "edits": [
+                    { "op": "replace", "slot": { "key": 107 }, "part": "hair" }
+                  ]
+                },
+                {
+                  "id": "ada",
+                  "label": "Ada",
+                  "match": { "appearance_kinds": [200031] },
+                  "edits": [
+                    { "op": "replace", "slot": { "key": 108 }, "part": "hair" }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

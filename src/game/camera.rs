@@ -1,0 +1,645 @@
+use std::sync::atomic::Ordering;
+use std::time::Instant;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_CONTROL, VK_DOWN, VK_LEFT, VK_RBUTTON, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_UP,
+};
+
+use crate::Snapshot;
+use crate::abi::{Api, Field, Method, Object, Vec3};
+use crate::config::CheatSettings;
+
+use super::hooks::{
+    FREECAM_FLYING_ACTIVE, FREECAM_MOUSE_DX, FREECAM_MOUSE_DY, post_adjust_fov, set_player_aiming,
+};
+use super::world::ConvenienceTargets;
+use super::*;
+
+pub(super) struct CameraTargets {
+    pub(super) fov_hooked: bool,
+    pub(super) get_main_camera_controller: Option<Method>,
+    pub(super) get_busy_camera_controller: Option<Method>,
+    pub(super) get_is_player_camera: Option<Method>,
+    pub(super) get_is_scope_camera: Option<Method>,
+    pub(super) get_camera_joint: Option<Method>,
+    pub(super) get_fov: Option<Method>,
+    pub(super) player_cam_param_field: Option<Field>,
+    pub(super) interp_next_info_field: Option<Field>,
+    pub(super) interp_prev_info_field: Option<Field>,
+    pub(super) pos_param_field: Option<Field>,
+    pub(super) param_gaze_distance_field: Option<Field>,
+    pub(super) param_offset_field: Option<Field>,
+    pub(super) go_get_transform: Option<Method>,
+    pub(super) transform_get_position: Option<Method>,
+    pub(super) transform_get_rotation: Option<Method>,
+    pub(super) transform_set_rotation: Option<Method>,
+    pub(super) joint_set_local_position: Option<Method>,
+    pub(super) joint_set_local_rotation: Option<Method>,
+    pub(super) player_head_is_hold: Option<Method>,
+    pub(super) scene_get_primary_camera: Option<Method>,
+}
+
+impl CameraTargets {
+    pub(super) fn resolve(api: Api) -> Self {
+        let fov_hooked = api
+            .static_method(
+                MAIN_CAMERA_CONTROLLER,
+                c"calcFov(System.Boolean, System.Single, System.Single)",
+                c"System.Single",
+                3,
+            )
+            .ok()
+            .and_then(|method| api.add_hook(method, None, Some(post_adjust_fov), false))
+            .is_some();
+
+        Self {
+            fov_hooked,
+            get_main_camera_controller: api
+                .method(
+                    CAMERA_SYSTEM,
+                    c"get_MainCameraController",
+                    MAIN_CAMERA_CONTROLLER,
+                    0,
+                )
+                .ok(),
+            get_busy_camera_controller: api
+                .method(
+                    MAIN_CAMERA_CONTROLLER,
+                    c"get_BusyCameraController",
+                    CAMERA_CONTROLLER_ROOT,
+                    0,
+                )
+                .ok(),
+            get_is_player_camera: api
+                .method(
+                    MAIN_CAMERA_CONTROLLER,
+                    c"get_IsPlayerCamera",
+                    c"System.Boolean",
+                    0,
+                )
+                .ok(),
+            get_is_scope_camera: api
+                .method(
+                    MAIN_CAMERA_CONTROLLER,
+                    c"get_IsScopeCamera",
+                    c"System.Boolean",
+                    0,
+                )
+                .ok(),
+            get_camera_joint: api
+                .method(MAIN_CAMERA_CONTROLLER, c"get_CameraJoint", VIA_JOINT, 0)
+                .ok(),
+            get_fov: api.method(VIA_CAMERA, c"get_FOV", c"System.Single", 0).ok(),
+            scene_get_primary_camera: api
+                .method(VIA_SCENE, c"get_PrimaryCamera", VIA_CAMERA, 0)
+                .ok(),
+            player_cam_param_field: api.field(
+                PLAYER_CAMERA_CONTROLLER,
+                c"_Param",
+                CAMERA_INTERPOLATION_PARAM,
+            ),
+            interp_next_info_field: api.field(
+                CAMERA_INTERPOLATION_PARAM,
+                c"_NextInfo",
+                CAMERA_POSITION_PARAM,
+            ),
+            interp_prev_info_field: api.field(
+                CAMERA_INTERPOLATION_PARAM,
+                c"_PrevInfo",
+                CAMERA_POSITION_PARAM,
+            ),
+            pos_param_field: api.field(CAMERA_POSITION_PARAM, c"_Param", PLAYER_CAMERA_PARAM),
+            param_gaze_distance_field: api.field(
+                PLAYER_CAMERA_PARAM,
+                c"_GazeDistance",
+                c"System.Single",
+            ),
+            param_offset_field: api.field(PLAYER_CAMERA_PARAM, c"_Offset", c"via.vec3"),
+            go_get_transform: api
+                .method(VIA_GAME_OBJECT, c"get_Transform", VIA_TRANSFORM, 0)
+                .ok(),
+            transform_get_position: api
+                .method(VIA_TRANSFORM, c"get_Position", c"via.vec3", 0)
+                .ok(),
+            transform_get_rotation: api
+                .method(VIA_TRANSFORM, c"get_Rotation", c"via.Quaternion", 0)
+                .ok(),
+            transform_set_rotation: api
+                .method(
+                    VIA_TRANSFORM,
+                    c"set_Rotation(via.Quaternion)",
+                    c"System.Void",
+                    1,
+                )
+                .ok(),
+            joint_set_local_position: api
+                .method(VIA_JOINT, c"set_LocalPosition(via.vec3)", c"System.Void", 1)
+                .ok(),
+            joint_set_local_rotation: api
+                .method(
+                    VIA_JOINT,
+                    c"set_LocalRotation(via.Quaternion)",
+                    c"System.Void",
+                    1,
+                )
+                .ok(),
+            player_head_is_hold: api
+                .method(PLAYER_HEAD_UPDATER, c"get_IsHold", c"System.Boolean", 0)
+                .ok(),
+        }
+    }
+
+    pub(super) fn offset_available(&self) -> bool {
+        self.get_main_camera_controller.is_some()
+            && self.get_busy_camera_controller.is_some()
+            && self.player_cam_param_field.is_some()
+            && self.interp_next_info_field.is_some()
+            && self.pos_param_field.is_some()
+            && self.param_gaze_distance_field.is_some()
+            && self.param_offset_field.is_some()
+    }
+
+    pub(super) fn free_cam_available(&self, convenience: &ConvenienceTargets) -> bool {
+        convenience.get_main_camera.is_some()
+            && convenience.transform_set_position.is_some()
+            && self.go_get_transform.is_some()
+            && self.transform_get_position.is_some()
+            && self.transform_get_rotation.is_some()
+            && self.transform_set_rotation.is_some()
+    }
+}
+
+impl Game {
+    pub(super) fn process_camera(
+        &self,
+        api: Api,
+        state: &mut GameState,
+        player: Option<Object>,
+        settings: CheatSettings,
+        actions: &ActionRequests,
+        snapshot: &mut Snapshot,
+    ) {
+        let Some(cam_sys) = api.singleton(CAMERA_SYSTEM) else {
+            state.free_cam_active = false;
+            state.free_cam_last_tick = None;
+            return;
+        };
+
+        // Read live FOV from main via.Camera component.
+        let main_cam_go = self
+            .convenience
+            .get_main_camera
+            .and_then(|get_cam| api.object(get_cam, cam_sys));
+        if let (Some(cam_go), Some(get_comp), Some(get_fov), Some(cam_ty)) = (
+            main_cam_go,
+            self.convenience.go_get_component,
+            self.camera.get_fov,
+            api.runtime_type(VIA_CAMERA),
+        ) && let Some(via_cam) = api.object_with_object(get_comp, cam_go, cam_ty)
+            && let Some(fov) = api.float(get_fov, via_cam)
+            && fov.is_finite()
+            && fov > 0.0
+        {
+            snapshot.current_fov = Some(fov);
+        }
+
+        if let (Some(cam_go), Some(get_tf)) = (main_cam_go, self.camera.go_get_transform)
+            && let Some(tf) = api.object(get_tf, cam_go)
+        {
+            if let Some(get_rot) = self.camera.transform_get_rotation
+                && let Some(rot) = api.vec3(get_rot, tf)
+            {
+                let q = [rot.x, rot.y, rot.z, rot.w];
+                let (yaw, _) = quat_to_yaw_pitch(q);
+                snapshot.camera_yaw = Some(yaw);
+                snapshot.camera_forward = Some(quat_rotate_vec3(q, [0.0, 0.0, -1.0]));
+            }
+            if let Some(get_pos) = self.camera.transform_get_position
+                && let Some(pos) = api.vec3(get_pos, tf)
+            {
+                snapshot.camera_pos = Some([pos.x, pos.y, pos.z]);
+            }
+        }
+
+        let is_aiming = player
+            .and_then(|p| api.object(self.head_updater, p))
+            .and_then(|head| {
+                self.camera
+                    .player_head_is_hold
+                    .and_then(|m| api.boolean(m, head))
+            })
+            .unwrap_or(false);
+        set_player_aiming(is_aiming);
+
+        let main_cam_ctrl = self
+            .camera
+            .get_main_camera_controller
+            .and_then(|m| api.object(m, cam_sys));
+
+        if let Some(ctrl) = main_cam_ctrl {
+            self.apply_camera_distance_offset(api, state, ctrl, settings, is_aiming);
+        }
+
+        self.process_free_cam(
+            api,
+            state,
+            main_cam_go,
+            main_cam_ctrl,
+            player,
+            settings,
+            actions,
+            snapshot,
+        );
+    }
+
+    pub(super) fn apply_camera_distance_offset(
+        &self,
+        api: Api,
+        state: &mut GameState,
+        main_cam_ctrl: Object,
+        settings: CheatSettings,
+        is_aiming: bool,
+    ) {
+        let (
+            Some(get_busy),
+            Some(param_field),
+            Some(next_field),
+            Some(pos_param_field),
+            Some(dist_field),
+            Some(offset_field),
+        ) = (
+            self.camera.get_busy_camera_controller,
+            self.camera.player_cam_param_field,
+            self.camera.interp_next_info_field,
+            self.camera.pos_param_field,
+            self.camera.param_gaze_distance_field,
+            self.camera.param_offset_field,
+        )
+        else {
+            return;
+        };
+
+        let is_player_cam = self
+            .camera
+            .get_is_player_camera
+            .and_then(|m| api.boolean(m, main_cam_ctrl))
+            .unwrap_or(true);
+        let is_scope_cam = self
+            .camera
+            .get_is_scope_camera
+            .and_then(|m| api.boolean(m, main_cam_ctrl))
+            .unwrap_or(false);
+        if !is_player_cam || is_scope_cam {
+            return;
+        }
+
+        let Some(busy_ctrl) = api.object(get_busy, main_cam_ctrl) else {
+            return;
+        };
+        let Some(interp) = api.object_field(param_field, busy_ctrl) else {
+            return;
+        };
+
+        let (dist_offset, axis_offset) = if is_aiming && !settings.camera_always_same {
+            (
+                settings.aim_camera_distance_offset,
+                settings.aim_camera_offset,
+            )
+        } else {
+            (settings.camera_distance_offset, settings.camera_offset)
+        };
+        let active_offset =
+            dist_offset.abs() > 0.001 || axis_offset.iter().any(|v| v.abs() > 0.001);
+
+        let mut params = [None; 2];
+        if let Some(next_info) = api.object_field(next_field, interp) {
+            params[0] = api.object_field(pos_param_field, next_info);
+        }
+        if let Some(prev_field) = self.camera.interp_prev_info_field
+            && let Some(prev_info) = api.object_field(prev_field, interp)
+        {
+            params[1] = api.object_field(pos_param_field, prev_info);
+        }
+
+        for param in params.into_iter().flatten() {
+            let addr = param.addr();
+            if active_offset {
+                let (orig_dist, orig_off) =
+                    *state.camera_param_baselines.entry(addr).or_insert_with(|| {
+                        let d = api.f32_field(dist_field, param).unwrap_or(2.0);
+                        let o = api
+                            .vec3_field(offset_field, param)
+                            .map_or([0.0, 0.0, 0.0], |v| [v.x, v.y, v.z]);
+                        (d, o)
+                    });
+                let next_dist = (orig_dist + dist_offset).clamp(0.15, 15.0);
+                let _ = api.set_f32_field(dist_field, param, next_dist);
+                let _ = api.set_vec3_field(
+                    offset_field,
+                    param,
+                    Vec3::new(
+                        orig_off[0] + axis_offset[0],
+                        orig_off[1] + axis_offset[1],
+                        orig_off[2] + axis_offset[2],
+                    ),
+                );
+            } else if let Some((orig_dist, orig_off)) = state.camera_param_baselines.remove(&addr) {
+                let _ = api.set_f32_field(dist_field, param, orig_dist);
+                let _ = api.set_vec3_field(
+                    offset_field,
+                    param,
+                    Vec3::new(orig_off[0], orig_off[1], orig_off[2]),
+                );
+            }
+        }
+    }
+
+    pub fn apply_free_cam_late(
+        &self,
+        api: Api,
+        state: &mut GameState,
+        settings: CheatSettings,
+        step_input: bool,
+    ) -> Option<[f32; 3]> {
+        if !settings.free_cam || !api.game_thread_ready() {
+            return None;
+        }
+        let cam_sys = api.singleton(CAMERA_SYSTEM);
+        let main_cam_go = cam_sys.and_then(|sys| {
+            self.convenience
+                .get_main_camera
+                .and_then(|get_cam| api.object(get_cam, sys))
+        });
+        let main_cam_ctrl = cam_sys.and_then(|sys| {
+            self.camera
+                .get_main_camera_controller
+                .and_then(|m| api.object(m, sys))
+        });
+        let target_cam_go = main_cam_go.or_else(|| {
+            if !settings.cutscene_free_cam {
+                return None;
+            }
+            let get_scene = self.lighting.get_current_scene?;
+            let scene = api.static_object(get_scene)?;
+            let get_prim = self.camera.scene_get_primary_camera?;
+            let prim_cam = api.object(get_prim, scene)?;
+            let comp_go = self.lighting.comp_get_game_object?;
+            api.object(comp_go, prim_cam)
+        })?;
+        let res = self.write_free_cam_transform(
+            api,
+            state,
+            target_cam_go,
+            main_cam_ctrl,
+            settings,
+            step_input,
+        );
+        // During cutscenes, the active timeline camera may be a separate PrimaryCamera GameObject.
+        if settings.cutscene_free_cam
+            && let (Some(get_scene), Some(get_prim), Some(comp_go)) = (
+                self.lighting.get_current_scene,
+                self.camera.scene_get_primary_camera,
+                self.lighting.comp_get_game_object,
+            )
+            && let Some(scene) = api.static_object(get_scene)
+            && let Some(prim_cam) = api.object(get_prim, scene)
+            && let Some(prim_go) = api.object(comp_go, prim_cam)
+            && prim_go.addr() != target_cam_go.addr()
+        {
+            let _ = self.write_free_cam_transform(api, state, prim_go, None, settings, false);
+        }
+        res
+    }
+
+    pub(super) fn write_free_cam_transform(
+        &self,
+        api: Api,
+        state: &mut GameState,
+        cam_go: Object,
+        main_cam_ctrl: Option<Object>,
+        settings: CheatSettings,
+        step_input: bool,
+    ) -> Option<[f32; 3]> {
+        let (Some(get_transform), Some(get_pos), Some(set_pos), Some(get_rot), Some(set_rot)) = (
+            self.camera.go_get_transform,
+            self.camera.transform_get_position,
+            self.convenience.transform_set_position,
+            self.camera.transform_get_rotation,
+            self.camera.transform_set_rotation,
+        ) else {
+            return None;
+        };
+
+        let transform = api.object(get_transform, cam_go)?;
+
+        let now = Instant::now();
+        if !state.free_cam_active {
+            let pos = api.vec3(get_pos, transform)?;
+            let rot = api.vec3(get_rot, transform).unwrap_or(Vec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                w: 1.0,
+            });
+            let (yaw, pitch) = quat_to_yaw_pitch([rot.x, rot.y, rot.z, rot.w]);
+            state.free_cam_pos = [pos.x, pos.y, pos.z];
+            state.free_cam_yaw = yaw;
+            state.free_cam_pitch = pitch;
+            state.free_cam_roll = 0.0;
+            state.free_cam_active = true;
+            state.free_cam_last_tick = Some(now);
+            FREECAM_MOUSE_DX.store(0, Ordering::Relaxed);
+            FREECAM_MOUSE_DY.store(0, Ordering::Relaxed);
+        }
+
+        if step_input {
+            let dt = state
+                .free_cam_last_tick
+                .map_or(0.016, |prev| now.duration_since(prev).as_secs_f32())
+                .clamp(0.0, 0.1);
+            state.free_cam_last_tick = Some(now);
+
+            let flying_now =
+                !settings.free_cam_lock && FREECAM_FLYING_ACTIVE.load(Ordering::Relaxed);
+            if flying_now {
+                let dx = FREECAM_MOUSE_DX.swap(0, Ordering::Relaxed) as f32;
+                let dy = FREECAM_MOUSE_DY.swap(0, Ordering::Relaxed) as f32;
+                let sens = settings.free_cam_sensitivity * 0.012;
+                if async_key_down(VK_RBUTTON.0) {
+                    state.free_cam_roll -= dx * sens;
+                } else {
+                    state.free_cam_yaw -= dx * sens;
+                    state.free_cam_pitch = (state.free_cam_pitch - dy * sens).clamp(-1.52, 1.52);
+                }
+
+                let mut local_move = [0.0f32; 3];
+                if async_key_down(b'W' as u16) || async_key_down(VK_UP.0) {
+                    local_move[2] -= 1.0;
+                }
+                if async_key_down(b'S' as u16) || async_key_down(VK_DOWN.0) {
+                    local_move[2] += 1.0;
+                }
+                if async_key_down(b'A' as u16) || async_key_down(VK_LEFT.0) {
+                    local_move[0] -= 1.0;
+                }
+                if async_key_down(b'D' as u16) || async_key_down(VK_RIGHT.0) {
+                    local_move[0] += 1.0;
+                }
+                if async_key_down(b'E' as u16) || async_key_down(VK_SPACE.0) {
+                    local_move[1] += 1.0;
+                }
+                if async_key_down(b'Q' as u16) || async_key_down(b'C' as u16) {
+                    local_move[1] -= 1.0;
+                }
+
+                let len_sq = local_move[0] * local_move[0]
+                    + local_move[1] * local_move[1]
+                    + local_move[2] * local_move[2];
+                if len_sq > 0.0001 {
+                    let inv_len = len_sq.sqrt().recip();
+                    let dir_local = [
+                        local_move[0] * inv_len,
+                        local_move[1] * inv_len,
+                        local_move[2] * inv_len,
+                    ];
+                    let mut speed = settings.free_cam_speed;
+                    if async_key_down(VK_SHIFT.0) {
+                        speed *= 3.0;
+                    } else if async_key_down(VK_CONTROL.0) {
+                        speed *= 0.25;
+                    }
+                    let q = quat_from_yxz(
+                        state.free_cam_yaw,
+                        state.free_cam_pitch,
+                        state.free_cam_roll,
+                    );
+                    let dir_world = quat_rotate_vec3(q, dir_local);
+                    state.free_cam_pos[0] += dir_world[0] * speed * dt;
+                    state.free_cam_pos[1] += dir_world[1] * speed * dt;
+                    state.free_cam_pos[2] += dir_world[2] * speed * dt;
+                }
+            } else {
+                FREECAM_MOUSE_DX.store(0, Ordering::Relaxed);
+                FREECAM_MOUSE_DY.store(0, Ordering::Relaxed);
+            }
+        }
+
+        let q = quat_from_yxz(
+            state.free_cam_yaw,
+            state.free_cam_pitch,
+            state.free_cam_roll,
+        );
+        let _ = api.set_vec3(
+            set_pos,
+            transform,
+            Vec3::new(
+                state.free_cam_pos[0],
+                state.free_cam_pos[1],
+                state.free_cam_pos[2],
+            ),
+        );
+        let _ = api.set_vec3(
+            set_rot,
+            transform,
+            Vec3 {
+                x: q[0],
+                y: q[1],
+                z: q[2],
+                w: q[3],
+            },
+        );
+
+        // Zero local offset on the camera joint so animation/head-bob never fights FreeCam.
+        if let (Some(ctrl), Some(get_joint)) = (main_cam_ctrl, self.camera.get_camera_joint)
+            && let Some(joint) = api.object(get_joint, ctrl)
+        {
+            if let Some(set_local_pos) = self.camera.joint_set_local_position {
+                let _ = api.set_vec3(set_local_pos, joint, Vec3::new(0.0, 0.0, 0.0));
+            }
+            if let Some(set_local_rot) = self.camera.joint_set_local_rotation {
+                let _ = api.set_vec3(
+                    set_local_rot,
+                    joint,
+                    Vec3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0.0,
+                        w: 1.0,
+                    },
+                );
+            }
+        }
+
+        Some(state.free_cam_pos)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn process_free_cam(
+        &self,
+        api: Api,
+        state: &mut GameState,
+        main_cam_go: Option<Object>,
+        main_cam_ctrl: Option<Object>,
+        player: Option<Object>,
+        settings: CheatSettings,
+        actions: &ActionRequests,
+        snapshot: &mut Snapshot,
+    ) {
+        if !settings.free_cam || (player.is_none() && !settings.cutscene_free_cam) {
+            state.free_cam_active = false;
+            state.free_cam_last_tick = None;
+            return;
+        }
+
+        if actions.reset_free_cam_roll {
+            state.free_cam_roll = 0.0;
+        }
+
+        if !state.free_cam_active
+            && let Some(cam_go) = main_cam_go
+        {
+            let _ =
+                self.write_free_cam_transform(api, state, cam_go, main_cam_ctrl, settings, false);
+        }
+
+        if actions.teleport_player_to_free_cam
+            && state.free_cam_active
+            && let Some(player_obj) = player
+        {
+            let target = Vec3::new(
+                state.free_cam_pos[0],
+                state.free_cam_pos[1],
+                state.free_cam_pos[2],
+            );
+            self.set_character_position(api, player_obj, target, !settings.freeze_position);
+            if settings.freeze_position {
+                state.frozen_player_pos = Some(state.free_cam_pos);
+            }
+        }
+
+        if state.free_cam_active {
+            snapshot.free_cam_pos = Some(state.free_cam_pos);
+            snapshot.camera_pos = Some(state.free_cam_pos);
+            snapshot.camera_yaw = Some(state.free_cam_yaw);
+            let q = quat_from_yxz(
+                state.free_cam_yaw,
+                state.free_cam_pitch,
+                state.free_cam_roll,
+            );
+            snapshot.camera_forward = Some(quat_rotate_vec3(q, [0.0, 0.0, -1.0]));
+        }
+    }
+}
+
+pub(super) fn async_key_down(vk: u16) -> bool {
+    // SAFETY: `GetAsyncKeyState` reads physical key state with no pointer arguments.
+    unsafe { (GetAsyncKeyState(i32::from(vk)) as u16 & 0x8000) != 0 }
+}
+
+pub(super) use crate::math::{quat_from_yxz, quat_rotate_vec3};
+
+pub(super) fn quat_to_yaw_pitch(q: [f32; 4]) -> (f32, f32) {
+    let fwd = quat_rotate_vec3(q, [0.0, 0.0, -1.0]);
+    let pitch = fwd[1].clamp(-1.0, 1.0).asin().clamp(-1.52, 1.52);
+    let yaw = (-fwd[0]).atan2(-fwd[2]);
+    (yaw, pitch)
+}
