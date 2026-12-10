@@ -9,6 +9,7 @@
     "dev": "tsx scripts/re4r-dev.ts",
     "package": "tsx scripts/package-rustic-trainer.ts",
     "release": "tsx scripts/package-rustic-trainer.ts --publish",
+    "release:nexus": "tsx scripts/package-rustic-trainer.ts --publish --nexus",
     "debug": "tsx scripts/re4r-debug.ts",
     "docs:check": "tsx docs/meta/tools/docs.ts check",
     "typecheck": "tsc --noEmit",

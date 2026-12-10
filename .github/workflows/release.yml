@@ -39,8 +39,10 @@ jobs:
           pnpm test
           pnpm docs:check
 
-      - name: Build release archive
-        run: pnpm release
+      - name: Build release archives
+        run: |
+          pnpm release
+          pnpm release:nexus
 
       - name: Publish GitHub Release
         shell: pwsh
@@ -51,6 +53,8 @@ jobs:
           TARGET_SHA: ${{ github.sha }}
         run: |
           $tag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:REF_NAME }
-          $asset = "dist/Rustic-Trainer-$tag.zip"
-          Copy-Item "dist/Rustic-Trainer-publish.zip" $asset -Force
-          gh release create $tag $asset --target $env:TARGET_SHA --title "Rustic Trainer $tag" --generate-notes
+          $fullAsset = "dist/Rustic-Trainer-$tag.zip"
+          $nexusAsset = "dist/Rustic-Trainer-$tag-nexus.zip"
+          Copy-Item "dist/Rustic-Trainer-publish.zip" $fullAsset -Force
+          Copy-Item "dist/Rustic-Trainer-nexus.zip" $nexusAsset -Force
+          gh release create $tag $fullAsset $nexusAsset --target $env:TARGET_SHA --title "Rustic Trainer $tag" --generate-notes

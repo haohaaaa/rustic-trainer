@@ -10,11 +10,15 @@ const manifest = path.join(root, "Cargo.toml");
 const target = "x86_64-pc-windows-msvc";
 const targetDirectory = path.join(root, "target");
 const cargoOptions = ["--manifest-path", manifest, "--locked", "--offline"];
-const args = process.argv.slice(2);
-const publish = args.length === 1 && args[0] === "--publish";
-if (args.length > 0 && !publish) {
-  throw new Error("Usage: pnpm package [--publish]");
+const args = new Set(process.argv.slice(2));
+const validArgs = new Set(["--publish", "--nexus"]);
+for (const arg of args) {
+  if (!validArgs.has(arg)) {
+    throw new Error("Usage: pnpm package [--publish] [--nexus]");
+  }
 }
+const nexus = args.has("--nexus");
+const publish = args.has("--publish") || nexus;
 
 const { stdout } = await execa(
   "cargo",
@@ -72,9 +76,11 @@ async function build(feature: "core" | "loader" | "pack-cli", bin?: string) {
 }
 
 const dist = path.join(root, "dist");
-const archiveName = publish
-  ? "Rustic-Trainer-publish.zip"
-  : "Rustic-Trainer.zip";
+const archiveName = nexus
+  ? "Rustic-Trainer-nexus.zip"
+  : publish
+    ? "Rustic-Trainer-publish.zip"
+    : "Rustic-Trainer.zip";
 await fs.mkdir(dist, { recursive: true });
 const staging = await fs.mkdtemp(path.join(await fs.realpath(dist), ".re4r-"));
 
@@ -93,8 +99,10 @@ try {
     path.join(builtCore, dll),
     path.join(core, "rustic_trainer_core.dll"),
   );
-  const picker = "re4r-pack-picker.exe";
-  await fs.copyFile(path.join(builtCore, picker), path.join(core, picker));
+  if (!nexus) {
+    const picker = "re4r-pack-picker.exe";
+    await fs.copyFile(path.join(builtCore, picker), path.join(core, picker));
+  }
   const builtLoader = await build("loader");
   const plugins = path.join(staging, "reframework", "plugins");
   await fs.mkdir(plugins, { recursive: true });
@@ -108,12 +116,14 @@ try {
   );
 
   const authoring = path.join(trainerData, "pack-authoring");
-  const builtPackCli = await build("pack-cli", "re4r-pack");
   await fs.mkdir(authoring, { recursive: true });
-  await fs.copyFile(
-    path.join(builtPackCli, "re4r-pack.exe"),
-    path.join(authoring, "re4r-pack.exe"),
-  );
+  if (!nexus) {
+    const builtPackCli = await build("pack-cli", "re4r-pack");
+    await fs.copyFile(
+      path.join(builtPackCli, "re4r-pack.exe"),
+      path.join(authoring, "re4r-pack.exe"),
+    );
+  }
   const templates = [
     "dependency",
     "options",
