@@ -263,6 +263,11 @@ impl Overlay {
         );
         input.set_pose_hotkeys(display.freeze_player_anim_key, display.freeze_all_chars_key);
         input.set_mobility_hotkeys(display.noclip_key, display.blink_key);
+        input.set_utility_hotkeys(
+            display.restore_health_key,
+            display.freeze_enemies_key,
+            display.quick_save_key,
+        );
 
         let applied_font_size = display.font_size;
         let applied_font_preset = display.font_preset;
@@ -497,6 +502,8 @@ impl Overlay {
             self.input.take_pose_hotkey_toggles();
         let (toggle_noclip_hotkey, trigger_blink_hotkey) =
             self.input.take_mobility_hotkey_triggers();
+        let (trigger_restore_health_hotkey, toggle_freeze_enemies_hotkey, trigger_quick_save_hotkey) =
+            self.input.take_utility_hotkey_triggers();
         let trainer_hotkey_used = toggle_free_cam_hotkey
             || toggle_free_cam_lock_hotkey
             || toggle_hide_player_hotkey
@@ -505,7 +512,10 @@ impl Overlay {
             || toggle_freeze_player_anim_hotkey
             || toggle_freeze_all_chars_hotkey
             || toggle_noclip_hotkey
-            || trigger_blink_hotkey;
+            || trigger_blink_hotkey
+            || trigger_restore_health_hotkey
+            || toggle_freeze_enemies_hotkey
+            || trigger_quick_save_hotkey;
         let mut actions = ActionRequests::default();
         if snapshot.phase == Phase::Ready && snapshot.capabilities.free_cam {
             if toggle_free_cam_hotkey {
@@ -567,6 +577,15 @@ impl Overlay {
                     actions.blink_forward = true;
                 }
             }
+            if trigger_restore_health_hotkey {
+                actions.restore_full_health = true;
+            }
+            if toggle_freeze_enemies_hotkey && snapshot.capabilities.enemies {
+                next_cheats.freeze_enemies = !next_cheats.freeze_enemies;
+            }
+            if trigger_quick_save_hotkey && snapshot.capabilities.quick_save {
+                actions.quick_save_slot = Some(self.quick_save_slot_input);
+            }
         }
 
         if let Some(cue) = self.hotkey_feedback.update(
@@ -608,6 +627,11 @@ impl Overlay {
                     next_cheats.freeze_all_characters,
                 ),
                 (HotkeySlot::NoClip, cheats.noclip, next_cheats.noclip),
+                (
+                    HotkeySlot::FreezeEnemies,
+                    cheats.freeze_enemies,
+                    next_cheats.freeze_enemies,
+                ),
             ],
         ) {
             actions.sound_action = Some(crate::sound::SoundAction::Hotkey {
@@ -759,6 +783,24 @@ impl Overlay {
                             self.display.blink_key = vk;
                             self.config_feedback =
                                 Some("Blink hotkey updated (click Save config to persist)");
+                        }
+                        HotkeySlot::RestoreHealth => {
+                            self.display.restore_health_key = vk;
+                            self.config_feedback = Some(
+                                "Restore health hotkey updated (click Save config to persist)",
+                            );
+                        }
+                        HotkeySlot::FreezeEnemies => {
+                            self.display.freeze_enemies_key = vk;
+                            self.config_feedback = Some(
+                                "Freeze enemies hotkey updated (click Save config to persist)",
+                            );
+                        }
+                        HotkeySlot::QuickSave => {
+                            self.display.quick_save_key = vk;
+                            self.config_feedback = Some(
+                                "Quick save hotkey updated (click Save config to persist)",
+                            );
                         }
                     }
                     self.hotkey_warning = None;
@@ -1658,6 +1700,11 @@ impl Overlay {
         );
         self.input
             .set_mobility_hotkeys(self.display.noclip_key, self.display.blink_key);
+        self.input.set_utility_hotkeys(
+            self.display.restore_health_key,
+            self.display.freeze_enemies_key,
+            self.display.quick_save_key,
+        );
         self.input.set_freeze_pointer(gizmo_dragging);
         let is_resize_cursor = matches!(
             full_output.platform_output.cursor_icon,
@@ -1885,7 +1932,7 @@ fn draw_contents(
         return;
     }
     if !searching && tab == CategoryTab::Settings {
-        ScrollArea::vertical()
+        ScrollArea::both()
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_settings_tab(ui, state);
@@ -1893,7 +1940,7 @@ fn draw_contents(
         return;
     }
     if !searching && tab == CategoryTab::Stats {
-        ScrollArea::vertical()
+        ScrollArea::both()
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 let active_wp = selected_waypoint_pos(state.waypoints, *state.selected_waypoint_id);
@@ -2151,7 +2198,7 @@ fn draw_contents(
         ui.add_space(4.0);
     }
 
-    ScrollArea::vertical()
+    ScrollArea::both()
         .auto_shrink([false, false])
         .show(ui, |ui| {
             if cards.is_empty() && !show_stats_in_search && !show_settings_in_search {
@@ -2251,6 +2298,14 @@ impl FeatureCard {
         match self {
             Self::Health => {
                 let locked = state.cheats.keep_health_full || state.cheats.god_mode;
+                let restore_hotkey = MeterHotkey {
+                    slot: HotkeySlot::RestoreHealth,
+                    vk: &mut state.display.restore_health_key,
+                    capturing: state.capturing_hotkey,
+                    bind_slot: state.bind_hotkey_slot,
+                    cancel_bind: state.cancel_bind_clicked,
+                    warning: state.hotkey_warning,
+                };
                 draw_meter_card(
                     ui,
                     CategoryTab::Player,
@@ -2262,7 +2317,8 @@ impl FeatureCard {
                     &mut state.cheats.keep_health_full,
                     &mut state.actions.set_health,
                     interactive,
-                    None,
+                    Some(("Restore full health", &mut state.actions.restore_full_health)),
+                    Some(restore_hotkey),
                 );
             }
             Self::PartnerHealth => {
@@ -2278,6 +2334,7 @@ impl FeatureCard {
                     &mut state.cheats.partner_god_mode,
                     &mut state.actions.set_partner_health,
                     interactive && caps.partner_health,
+                    None,
                     None,
                 );
             }
@@ -2303,6 +2360,7 @@ impl FeatureCard {
                     &mut state.actions.set_ammo,
                     interactive,
                     Some(("Refill magazine", &mut state.actions.refill_ammo)),
+                    None,
                 );
             }
             Self::WeaponFeel => draw_weapon_feel_card(ui, state, snapshot, interactive),
@@ -2320,6 +2378,7 @@ impl FeatureCard {
                     &mut state.actions.set_durability,
                     interactive && caps.durability,
                     Some(("Repair knives", &mut state.actions.repair_durability)),
+                    None,
                 );
             }
             Self::Vest => {
@@ -2336,6 +2395,7 @@ impl FeatureCard {
                     &mut state.actions.set_vest,
                     interactive && caps.vest,
                     Some(("Repair vest", &mut state.actions.repair_vest)),
+                    None,
                 );
             }
             Self::Items => draw_items_card(ui, state, snapshot, interactive),
@@ -2892,6 +2952,16 @@ fn draw_card(
 }
 
 #[allow(clippy::too_many_arguments)]
+pub(super) struct MeterHotkey<'a> {
+    slot: HotkeySlot,
+    vk: &'a mut u16,
+    capturing: Option<HotkeySlot>,
+    bind_slot: &'a mut Option<HotkeySlot>,
+    cancel_bind: &'a mut bool,
+    warning: Option<(HotkeySlot, &'a str)>,
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_meter_card(
     ui: &mut Ui,
     category: CategoryTab,
@@ -2904,6 +2974,7 @@ pub(super) fn draw_meter_card(
     set_target: &mut Option<i32>,
     interactive: bool,
     action: Option<(&str, &mut bool)>,
+    hotkey: Option<MeterHotkey<'_>>,
 ) {
     let badge = meter
         .filter(|meter| meter.current >= 0 && meter.maximum > 0)
@@ -2953,16 +3024,33 @@ pub(super) fn draw_meter_card(
         }
 
         ui.add_space(4.0);
-        ui.add_enabled_ui(interactive, |ui| {
-            ui.horizontal_wrapped(|ui| {
+        let warning_info = hotkey.as_ref().and_then(|hk| hk.warning.map(|w| (hk.slot, w)));
+        ui.horizontal_wrapped(|ui| {
+            ui.add_enabled_ui(interactive, |ui| {
                 if let Some((label, clicked)) = action
                     && ui.button(label).clicked()
                 {
                     *clicked = true;
                 }
+            });
+            if let Some(hk) = hotkey {
+                draw_inline_hotkey_control(
+                    ui,
+                    hk.slot,
+                    hk.vk,
+                    true,
+                    hk.capturing,
+                    hk.bind_slot,
+                    hk.cancel_bind,
+                );
+            }
+            ui.add_enabled_ui(interactive, |ui| {
                 ui.checkbox(enabled, hl(ui, toggle_label));
             });
         });
+        if let Some((slot, warning)) = warning_info {
+            draw_hotkey_warning(ui, Some(warning), &[slot]);
+        }
     });
 }
 
@@ -3640,5 +3728,145 @@ mod tests {
         assert!((old_ratio - 0.12).abs() < 1e-4);
         assert_ne!(fresh_color, mid_color);
         assert_ne!(mid_color, old_color);
+    }
+
+    #[test]
+    fn search_does_not_expand_narrow_window_width() {
+        use super::{Phase, Snapshot, UiState, draw_contents, theme};
+        use crate::{config::UiTheme, game::Capabilities};
+
+        let ctx = egui::Context::default();
+        theme::configure(&ctx, UiTheme::Light);
+        super::apply_font_size(&ctx, crate::config::DEFAULT_FONT_SIZE);
+        let mut query = String::new();
+        let mut active_tab = CategoryTab::Player;
+        let mut display = Default::default();
+        let mut cheats = Default::default();
+        let mut actions = Default::default();
+        let mut state = UiState {
+            mesh_parts: &Default::default(),
+            partner_mesh_parts: &Default::default(),
+            player_control: &Default::default(),
+            motion_catalog: &Default::default(),
+            sound_player: &Default::default(),
+            pack_view: &Default::default(),
+            font_status: &Default::default(),
+            player_outfit: None,
+            partner_outfit: None,
+            partner_motion_bank: None,
+            capturing_hotkey: None,
+            hotkey_warning: None,
+            feedback: None,
+            pack_previews: &mut Default::default(),
+            pack_path_picker: &mut Default::default(),
+            mesh_parts_popped_out: &mut Default::default(),
+            motion_player_popped_out: &mut Default::default(),
+            sound_player_popped_out: &mut Default::default(),
+            motion_favorites: &mut Default::default(),
+            query: &mut query,
+            display: &mut display,
+            cheats: &mut cheats,
+            actions: &mut actions,
+            active_tab: &mut active_tab,
+            ptas_input: &mut Default::default(),
+            spinels_input: &mut Default::default(),
+            clock_minutes_input: &mut Default::default(),
+            save_count_input: &mut Default::default(),
+            kill_count_input: &mut Default::default(),
+            ap_input: &mut Default::default(),
+            ip_input: &mut Default::default(),
+            quick_save_slot_input: &mut Default::default(),
+            teleport_input: &mut Default::default(),
+            player_yaw_deg_input: &mut Default::default(),
+            partner_teleport_input: &mut Default::default(),
+            partner_yaw_deg_input: &mut Default::default(),
+            motion_frame_input: &mut Default::default(),
+            live_drag_pos: &mut Default::default(),
+            partner_live_drag_pos: &mut Default::default(),
+            waypoints: &mut Default::default(),
+            selected_waypoint_id: &mut Default::default(),
+            next_waypoint_id: &mut Default::default(),
+            scenes: &mut Default::default(),
+            next_scene_id: &mut Default::default(),
+            show_waypoint_ring: &mut Default::default(),
+            show_all_waypoint_rings: &mut Default::default(),
+            aim_laser_preview: &mut Default::default(),
+            aim_pick_on_screen: &mut Default::default(),
+            aim_allow_sky: &mut Default::default(),
+            aim_target: &mut Default::default(),
+            aim_apply_clicked: &mut Default::default(),
+            show_player_axes: &mut Default::default(),
+            show_partner_axes: &mut Default::default(),
+            highlighted_axis: &mut Default::default(),
+            partner_highlighted_axis: &mut Default::default(),
+            item_category: &mut Default::default(),
+            item_search: &mut Default::default(),
+            item_qty_input: &mut Default::default(),
+            custom_item_id_input: &mut Default::default(),
+            save_clicked: &mut Default::default(),
+            reset_clicked: &mut Default::default(),
+            reload_clicked: &mut Default::default(),
+            apply_font_clicked: &mut Default::default(),
+            bind_hotkey_slot: &mut Default::default(),
+            cancel_bind_clicked: &mut Default::default(),
+            window: Default::default(),
+            telemetry: &mut Default::default(),
+        };
+        let snapshot = Snapshot {
+            phase: Phase::Ready,
+            capabilities: Capabilities {
+                god_mode: true,
+                partner_health: true,
+                move_speed: true,
+                hide_character: true,
+                stealth: true,
+                teleport: true,
+                teleport_partner: true,
+                durability: true,
+                vest: true,
+                item_adder: true,
+                remove_item: true,
+                item_esp: true,
+                game_speed: true,
+                enemies: true,
+                free_cam: true,
+                quick_save: true,
+                auto_save_on_pro: true,
+                extra_points: true,
+                ..Capabilities::default()
+            },
+            ..Snapshot::default()
+        };
+
+        let mut raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(1920.0, 1080.0))),
+            ..Default::default()
+        };
+        let mut widths = Vec::new();
+        for frame in 0..5 {
+            if frame == 2 {
+                *state.query = "a".to_owned();
+            }
+            let out = ctx.run_ui(raw.clone(), |ui| {
+                let mut open = true;
+                let mut close_clicked = false;
+                let resp = egui::Window::new("Rustic Trainer")
+                    .id(egui::Id::unique("test_search_window"))
+                    .open(&mut open)
+                    .title_bar(false)
+                    .default_size(Vec2::new(500.0, 700.0))
+                    .min_width(400.0)
+                    .resizable(true)
+                    .show(ui.ctx(), |ui| {
+                        draw_contents(ui, &mut close_clicked, &mut state, snapshot);
+                    });
+                if let Some(r) = resp {
+                    widths.push(r.response.rect.width());
+                }
+            });
+            raw = Default::default();
+            out.drop_without_applying_deltas();
+        }
+        assert!(widths[4] <= 505.0, "window expanded on search: {widths:?}");
     }
 }

@@ -511,13 +511,14 @@ pub(super) fn draw_stats_tab(
                     .suffix("m")
                     .themed(),
             );
-            ui.separator();
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Chart height");
             let scale_id = chart_scale_id(ui);
             let mut scale = ui
                 .ctx()
                 .data_mut(|d| d.get_persisted::<f32>(scale_id))
                 .unwrap_or(DEFAULT_CHART_SCALE);
-            ui.label("Chart height");
             let slider = ui.add(
                 Slider::new(&mut scale, 0.6..=2.4)
                     .step_by(0.1)
@@ -776,7 +777,7 @@ pub(super) fn draw_stats_tab(
             })
             .fold(0.0, f32::max)
             .ceil();
-        let gap = spacing + 8.0;
+        let gap = spacing * 3.0 + 8.0;
         let radar_room = available - legend_width - gap;
         let draw_radar = |ui: &mut Ui, side| {
             let (rect, _) = ui.allocate_exact_size(Vec2::splat(side), Sense::hover());
@@ -998,15 +999,30 @@ pub(super) fn draw_mini_hud(
 }
 
 fn metric_badge(ui: &mut Ui, label: &str, value: &str, color: Color32) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        ui.label(
-            RichText::new(format!("{label}:"))
-                .small()
-                .color(Palette::for_ui(ui).muted),
-        );
-        ui.label(RichText::new(value).strong().color(color));
-    });
+    let mut job = egui::text::LayoutJob::default();
+    let small_font = egui::TextStyle::Small.resolve(ui.style());
+    let body_font = egui::TextStyle::Body.resolve(ui.style());
+    job.append(
+        &format!("{label}: "),
+        0.0,
+        egui::TextFormat {
+            font_id: small_font,
+            color: Palette::for_ui(ui).muted,
+            valign: egui::Align::Center,
+            ..Default::default()
+        },
+    );
+    job.append(
+        value,
+        0.0,
+        egui::TextFormat {
+            font_id: body_font,
+            color,
+            valign: egui::Align::Center,
+            ..Default::default()
+        },
+    );
+    ui.label(job);
     ui.add_space(6.0);
 }
 

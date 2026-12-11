@@ -38,22 +38,20 @@ pub(super) fn draw_settings_tab(ui: &mut Ui, state: &mut UiState<'_>) {
             ui.checkbox(&mut state.display.hotkey_sound, "Hotkey sound")
                 .on_hover_text("Play the selected sound when a hotkey turns a feature on or off");
         });
-        ui.horizontal_wrapped(|ui| {
-            draw_hotkey_cue(
-                ui,
-                "On sound",
-                &mut state.display.hotkey_sound_on,
-                state.sound_player.menu_available,
-                state.actions,
-            );
-            draw_hotkey_cue(
-                ui,
-                "Off sound",
-                &mut state.display.hotkey_sound_off,
-                state.sound_player.menu_available,
-                state.actions,
-            );
-        });
+        draw_hotkey_cue(
+            ui,
+            "On sound",
+            &mut state.display.hotkey_sound_on,
+            state.sound_player.menu_available,
+            state.actions,
+        );
+        draw_hotkey_cue(
+            ui,
+            "Off sound",
+            &mut state.display.hotkey_sound_off,
+            state.sound_player.menu_available,
+            state.actions,
+        );
         ui.small("In-game sounds follow the game's audio mix.");
         if let Some(preview) = state.sound_player.hotkey_preview {
             match preview {
@@ -284,7 +282,7 @@ fn draw_hotkey_cue(
     menu_available: bool,
     actions: &mut ActionRequests,
 ) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let field_label = ui.label(label);
         ComboBox::from_id_salt(("hotkey_cue", label))
             .selected_text(cue.label())

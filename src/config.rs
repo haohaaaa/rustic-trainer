@@ -371,6 +371,9 @@ pub struct DisplaySettings {
     pub freeze_all_chars_key: u16,
     pub noclip_key: u16,
     pub blink_key: u16,
+    pub restore_health_key: u16,
+    pub freeze_enemies_key: u16,
+    pub quick_save_key: u16,
     pub hotkey_notifications: bool,
     pub hotkey_sound: bool,
     pub hotkey_sound_on: crate::sound::HotkeyCue,
@@ -412,6 +415,9 @@ impl Default for DisplaySettings {
             freeze_all_chars_key: UNBOUND_HOTKEY,
             noclip_key: UNBOUND_HOTKEY,
             blink_key: UNBOUND_HOTKEY,
+            restore_health_key: UNBOUND_HOTKEY,
+            freeze_enemies_key: UNBOUND_HOTKEY,
+            quick_save_key: UNBOUND_HOTKEY,
             hotkey_notifications: true,
             hotkey_sound: false,
             hotkey_sound_on: crate::sound::HotkeyCue::Game(crate::sound::MenuSound::Confirm),
@@ -446,6 +452,9 @@ impl DisplaySettings {
             UNBOUND_HOTKEY,
             UNBOUND_HOTKEY,
             UNBOUND_HOTKEY,
+            UNBOUND_HOTKEY,
+            UNBOUND_HOTKEY,
+            UNBOUND_HOTKEY,
         ];
         let mut dedup = |raw: u16, slot_idx: usize| -> u16 {
             let key = sanitize_optional_hotkey(raw);
@@ -465,6 +474,9 @@ impl DisplaySettings {
         let freeze_all_chars_key = dedup(self.freeze_all_chars_key, 7);
         let noclip_key = dedup(self.noclip_key, 8);
         let blink_key = dedup(self.blink_key, 9);
+        let restore_health_key = dedup(self.restore_health_key, 10);
+        let freeze_enemies_key = dedup(self.freeze_enemies_key, 11);
+        let quick_save_key = dedup(self.quick_save_key, 12);
         let mut custom_font_path = self.custom_font_path.trim().to_string();
         if custom_font_path.len() > 512 {
             custom_font_path.truncate(512);
@@ -527,6 +539,9 @@ impl DisplaySettings {
             freeze_all_chars_key,
             noclip_key,
             blink_key,
+            restore_health_key,
+            freeze_enemies_key,
+            quick_save_key,
             hotkey_notifications: self.hotkey_notifications,
             hotkey_sound: self.hotkey_sound,
             hotkey_sound_on: self.hotkey_sound_on,
@@ -1593,6 +1608,9 @@ mod tests {
                 freeze_all_chars_key: 0x7B,
                 noclip_key: 0x2D,
                 blink_key: 0x24,
+                restore_health_key: super::UNBOUND_HOTKEY,
+                freeze_enemies_key: super::UNBOUND_HOTKEY,
+                quick_save_key: super::UNBOUND_HOTKEY,
                 hotkey_notifications: false,
                 hotkey_sound: true,
                 hotkey_sound_on: crate::sound::HotkeyCue::Game(crate::sound::MenuSound::Cursor),

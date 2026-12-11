@@ -42,6 +42,9 @@ pub enum HotkeySlot {
     FreezeAllChars,
     NoClip,
     BlinkForward,
+    RestoreHealth,
+    FreezeEnemies,
+    QuickSave,
 }
 
 impl HotkeySlot {
@@ -57,6 +60,9 @@ impl HotkeySlot {
             Self::FreezeAllChars => "Freeze all characters",
             Self::NoClip => "NoClip / Fly",
             Self::BlinkForward => "Teleport to aim",
+            Self::RestoreHealth => "Restore full health",
+            Self::FreezeEnemies => "Freeze enemies",
+            Self::QuickSave => "Quick Save",
         }
     }
 }
@@ -87,6 +93,9 @@ pub struct InputBridge {
     freeze_all_chars_vk: u16,
     noclip_vk: u16,
     blink_vk: u16,
+    restore_health_vk: u16,
+    freeze_enemies_vk: u16,
+    quick_save_vk: u16,
     pending_free_cam_toggle: bool,
     pending_free_cam_lock_toggle: bool,
     pending_hide_player_toggle: bool,
@@ -96,6 +105,9 @@ pub struct InputBridge {
     pending_freeze_all_chars_toggle: bool,
     pending_noclip_toggle: bool,
     pending_blink_trigger: bool,
+    pending_restore_health_trigger: bool,
+    pending_freeze_enemies_toggle: bool,
+    pending_quick_save_trigger: bool,
     capturing_hotkey: Option<HotkeySlot>,
     captured_hotkey: Option<HotkeyCaptureResult>,
     swallowing_escape: bool,
@@ -139,6 +151,9 @@ impl Default for InputBridge {
             freeze_all_chars_vk: UNBOUND_HOTKEY,
             noclip_vk: UNBOUND_HOTKEY,
             blink_vk: UNBOUND_HOTKEY,
+            restore_health_vk: UNBOUND_HOTKEY,
+            freeze_enemies_vk: UNBOUND_HOTKEY,
+            quick_save_vk: UNBOUND_HOTKEY,
             pending_free_cam_toggle: false,
             pending_free_cam_lock_toggle: false,
             pending_hide_player_toggle: false,
@@ -148,6 +163,9 @@ impl Default for InputBridge {
             pending_freeze_all_chars_toggle: false,
             pending_noclip_toggle: false,
             pending_blink_trigger: false,
+            pending_restore_health_trigger: false,
+            pending_freeze_enemies_toggle: false,
+            pending_quick_save_trigger: false,
             capturing_hotkey: None,
             captured_hotkey: None,
             swallowing_escape: false,
@@ -291,6 +309,17 @@ impl InputBridge {
         self.blink_vk = sanitize_optional_hotkey(blink_vk);
     }
 
+    pub fn set_utility_hotkeys(
+        &mut self,
+        restore_health_vk: u16,
+        freeze_enemies_vk: u16,
+        quick_save_vk: u16,
+    ) {
+        self.restore_health_vk = sanitize_optional_hotkey(restore_health_vk);
+        self.freeze_enemies_vk = sanitize_optional_hotkey(freeze_enemies_vk);
+        self.quick_save_vk = sanitize_optional_hotkey(quick_save_vk);
+    }
+
     pub fn take_free_cam_hotkey_toggles(&mut self) -> (bool, bool) {
         let toggle = std::mem::take(&mut self.pending_free_cam_toggle);
         let lock = std::mem::take(&mut self.pending_free_cam_lock_toggle);
@@ -314,6 +343,13 @@ impl InputBridge {
         let noclip = std::mem::take(&mut self.pending_noclip_toggle);
         let blink = std::mem::take(&mut self.pending_blink_trigger);
         (noclip, blink)
+    }
+
+    pub fn take_utility_hotkey_triggers(&mut self) -> (bool, bool, bool) {
+        let restore_health = std::mem::take(&mut self.pending_restore_health_trigger);
+        let freeze_enemies = std::mem::take(&mut self.pending_freeze_enemies_toggle);
+        let quick_save = std::mem::take(&mut self.pending_quick_save_trigger);
+        (restore_health, freeze_enemies, quick_save)
     }
 
     pub fn start_hotkey_capture(&mut self, slot: HotkeySlot) {
@@ -348,6 +384,9 @@ impl InputBridge {
             (HotkeySlot::FreezeAllChars, self.freeze_all_chars_vk),
             (HotkeySlot::NoClip, self.noclip_vk),
             (HotkeySlot::BlinkForward, self.blink_vk),
+            (HotkeySlot::RestoreHealth, self.restore_health_vk),
+            (HotkeySlot::FreezeEnemies, self.freeze_enemies_vk),
+            (HotkeySlot::QuickSave, self.quick_save_vk),
         ]
         .into_iter()
         .find_map(|(slot, existing_vk)| {
@@ -636,6 +675,9 @@ impl InputBridge {
                                     HotkeySlot::FreezeAllChars => self.freeze_all_chars_vk = vk,
                                     HotkeySlot::NoClip => self.noclip_vk = vk,
                                     HotkeySlot::BlinkForward => self.blink_vk = vk,
+                                    HotkeySlot::RestoreHealth => self.restore_health_vk = vk,
+                                    HotkeySlot::FreezeEnemies => self.freeze_enemies_vk = vk,
+                                    HotkeySlot::QuickSave => self.quick_save_vk = vk,
                                 }
                                 self.captured_hotkey =
                                     Some(HotkeyCaptureResult::Bound { slot, vk });
@@ -734,6 +776,28 @@ impl InputBridge {
             if self.blink_vk != UNBOUND_HOTKEY && wparam == u64::from(self.blink_vk) {
                 if matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN) && (lparam & (1 << 30)) == 0 {
                     self.pending_blink_trigger = true;
+                }
+                return false;
+            }
+            if self.restore_health_vk != UNBOUND_HOTKEY
+                && wparam == u64::from(self.restore_health_vk)
+            {
+                if matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN) && (lparam & (1 << 30)) == 0 {
+                    self.pending_restore_health_trigger = true;
+                }
+                return false;
+            }
+            if self.freeze_enemies_vk != UNBOUND_HOTKEY
+                && wparam == u64::from(self.freeze_enemies_vk)
+            {
+                if matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN) && (lparam & (1 << 30)) == 0 {
+                    self.pending_freeze_enemies_toggle = true;
+                }
+                return false;
+            }
+            if self.quick_save_vk != UNBOUND_HOTKEY && wparam == u64::from(self.quick_save_vk) {
+                if matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN) && (lparam & (1 << 30)) == 0 {
+                    self.pending_quick_save_trigger = true;
                 }
                 return false;
             }

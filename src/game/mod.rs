@@ -348,6 +348,7 @@ pub struct Capabilities {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ActionRequests {
     pub set_health: Option<i32>,
+    pub restore_full_health: bool,
     pub set_partner_health: Option<i32>,
     pub set_ammo: Option<i32>,
     pub set_durability: Option<i32>,
@@ -449,6 +450,7 @@ pub struct ActionRequests {
 impl ActionRequests {
     pub fn any_pending(&self) -> bool {
         self.set_health.is_some()
+            || self.restore_full_health
             || self.set_partner_health.is_some()
             || self.set_ammo.is_some()
             || self.set_durability.is_some()
@@ -566,6 +568,7 @@ impl ActionRequests {
         if let Some(health) = next.set_health {
             self.set_health = Some(health);
         }
+        self.restore_full_health |= next.restore_full_health;
         if let Some(partner_hp) = next.set_partner_health {
             self.set_partner_health = Some(partner_hp);
         }
@@ -1347,8 +1350,14 @@ impl Game {
             state.player_outfit.clear();
         }
         snapshot.game_cursor_active = gui_input_level.is_some_and(|level| level > 0);
-        snapshot.health =
-            self.process_health_and_god_mode(api, state, player, settings, actions.set_health);
+        snapshot.health = self.process_health_and_god_mode(
+            api,
+            state,
+            player,
+            settings,
+            actions.set_health,
+            actions.restore_full_health,
+        );
         snapshot.partner_health =
             self.process_partners(api, state, settings, actions.set_partner_health);
         self.apply_move_speed(api, state, player, settings);

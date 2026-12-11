@@ -487,6 +487,7 @@ pub(super) struct ItemAdderTargets {
     pub(super) key_pickup_item: Option<Method>,
     pub(super) treasure_controller: Option<Method>,
     pub(super) treasure_pickup_item: Option<Method>,
+    pub(super) treasure_add_item: Option<Method>,
     pub(super) unique_controller: Option<Method>,
     pub(super) unique_pickup_item: Option<Method>,
     pub(super) weapon_get_custom_level: Option<Method>,
@@ -577,6 +578,14 @@ impl ItemAdderTargets {
                     TREASURE_INVENTORY_CONTROLLER,
                     c"pickupItem(chainsaw.Item)",
                     c"System.Boolean",
+                    1,
+                )
+                .ok(),
+            treasure_add_item: api
+                .method(
+                    TREASURE_INVENTORY_CONTROLLER,
+                    c"add(chainsaw.Item)",
+                    c"chainsaw.AddItemResult",
                     1,
                 )
                 .ok(),
@@ -857,6 +866,7 @@ impl Game {
         player: Object,
         settings: CheatSettings,
         set_health: Option<i32>,
+        restore_full_health: bool,
     ) -> Option<Meter> {
         let hit_point = api.object(self.hit_point, player)?;
         let player_addr = player.addr();
@@ -884,7 +894,10 @@ impl Game {
             api.integer(self.max_health, hit_point)?,
         )?;
 
-        if meter.needs_refill(settings.keep_health_full || settings.god_mode, false) {
+        if meter.needs_refill(
+            settings.keep_health_full || settings.god_mode || restore_full_health,
+            false,
+        ) {
             api.set_integer(self.set_health, hit_point, meter.maximum)?;
             meter.current = api.integer(self.health, hit_point)?;
         } else if let Some(target) = set_health
@@ -1296,6 +1309,24 @@ impl Game {
             return;
         };
 
+        const EXCLUSIVE_UPGRADE_TICKET_ID: i32 = 120_867_200;
+        if item_id == EXCLUSIVE_UPGRADE_TICKET_ID {
+            if let (Some(get_ctrl), Some(add_item)) = (
+                self.item_adder.treasure_controller,
+                self.item_adder.treasure_add_item,
+            ) && let Some(ctrl) = api.object(get_ctrl, head)
+                && api.object_with_object(add_item, ctrl, item).is_some()
+            {
+                api.log_str(&format!(
+                    "ItemAdder: added item_id={item_id} x{clamped_count} to TreasureInventory."
+                ));
+                return;
+            }
+            api.log_str(&format!(
+                "ItemAdder: TreasureInventory add failed for item_id={item_id}."
+            ));
+            return;
+        }
         let controllers: [(Option<Method>, Option<Method>, &str); 4] = [
             (
                 Some(self.inventory),
@@ -1739,7 +1770,10 @@ impl Game {
 
     pub(super) fn remove_item_from_player(&self, api: Api, head: Object, item_id: i32, count: i32) {
         let qty = count.clamp(1, 999);
-        if let Some(cs_ctrl) = api.object(self.inventory, head) {
+        const EXCLUSIVE_UPGRADE_TICKET_ID: i32 = 120_867_200;
+        if item_id != EXCLUSIVE_UPGRADE_TICKET_ID
+            && let Some(cs_ctrl) = api.object(self.inventory, head)
+        {
             if let Some(reduce) = self.item_adder.cs_reduce_item {
                 let _ = api.call_i32_i32(reduce, cs_ctrl, item_id, qty);
                 return;

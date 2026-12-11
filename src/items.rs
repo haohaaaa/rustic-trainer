@@ -333,6 +333,12 @@ pub const ITEM_CATALOG: &[CatalogItem] = &[
         category: ItemCategory::Resources,
         default_count: 1,
     },
+    CatalogItem {
+        id: 120_867_200,
+        name: "Exclusive Upgrade Ticket",
+        category: ItemCategory::Resources,
+        default_count: 1,
+    },
 ];
 
 pub fn matches_item_filter(item: &CatalogItem, category: ItemCategory, query: &str) -> bool {

@@ -241,6 +241,15 @@ pub(super) fn draw_utilities_card(
             {
                 state.actions.quick_save_slot = Some(*state.quick_save_slot_input);
             }
+            draw_inline_hotkey_control(
+                ui,
+                HotkeySlot::QuickSave,
+                &mut state.display.quick_save_key,
+                true,
+                state.capturing_hotkey,
+                state.bind_hotkey_slot,
+                state.cancel_bind_clicked,
+            );
             ui.separator();
             ui.add_enabled(
                 interactive && caps.auto_save_on_pro,
@@ -250,6 +259,7 @@ pub(super) fn draw_utilities_card(
                 ),
             );
         });
+        draw_hotkey_warning(ui, state.hotkey_warning, &[HotkeySlot::QuickSave]);
 
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
@@ -461,10 +471,20 @@ pub(super) fn draw_enemies_card(
                     &mut state.cheats.freeze_enemies,
                     hl(ui, "Freeze enemies in place"),
                 );
+                draw_inline_hotkey_control(
+                    ui,
+                    HotkeySlot::FreezeEnemies,
+                    &mut state.display.freeze_enemies_key,
+                    true,
+                    state.capturing_hotkey,
+                    state.bind_hotkey_slot,
+                    state.cancel_bind_clicked,
+                );
                 if ui.button(hl(ui, "Set all enemies to 1 HP")).clicked() {
                     state.actions.weaken_all_enemies = true;
                 }
             });
+            draw_hotkey_warning(ui, state.hotkey_warning, &[HotkeySlot::FreezeEnemies]);
 
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
