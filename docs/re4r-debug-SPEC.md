@@ -21,7 +21,7 @@ The endpoint is `\\.\pipe\rustic-trainer-debug`. Send one newline-delimited JSON
 
 The **Debug** tab shows the Core generation, reload state, previous DLL unload confirmation, and the local endpoint state. It also offers **Trainer log level** and **Copy pipe address** while the endpoint is listening.
 
-`reload` requests a switch to the installed or already staged Core. `reload --package <zip>` accepts the Trainer Fluffy package and updates the Core, companion path picker, and `locales/*.json`. A pending package update must be applied before staging another one. Reload behavior and cleanup guarantees are defined in the [Trainer module spec](rustic-trainer-SPEC.md#core-reload).
+`reload` requests a switch to the installed or already staged Core. `reload --package <zip>` accepts the Trainer Fluffy package and updates the Core and `locales/*.json`. A pending package update must be applied before staging another one. Reload behavior and cleanup guarantees are defined in the [Trainer module spec](rustic-trainer-SPEC.md#core-reload).
 
 The CLI reports success when the game PID stays the same, `reload.generation` increases, the state is `active`, and `reload.previous_unloaded` is true. It reports failure for `candidate_rejected`, `cleanup_timed_out`, `rolled_back`, or `start_failed`. If the outcome cannot be confirmed within the polling window, the CLI reports an unknown outcome. Check the Trainer UI or `re2_framework_log.txt` before retrying.
 

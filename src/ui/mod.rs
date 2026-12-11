@@ -368,7 +368,7 @@ impl Overlay {
 
     pub(crate) fn ready_to_unload(&self) -> bool {
         self.pack_previews.ready_to_unload()
-            && !self.pack_path_picker.is_open()
+            && self.pack_path_picker.ready_to_unload()
             && self.renderer.as_ref().is_none_or(Dx12Renderer::is_idle)
     }
 

@@ -13,11 +13,6 @@ name = "re4r-pack"
 path = "src/pack_cli_main.rs"
 required-features = ["pack-cli"]
 
-[[bin]]
-name = "re4r-pack-picker"
-path = "src/pack_picker_main.rs"
-required-features = ["core"]
-
 [features]
 default = ["core"]
 core = [

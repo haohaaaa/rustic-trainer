@@ -21,7 +21,6 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 const targetTriple = "x86_64-pc-windows-msvc";
 const pipePath = "\\\\.\\pipe\\rustic-trainer-debug";
 const cacheFile = path.join(repoRoot, "dist", ".re4r-dev.json");
-const pickerFile = "re4r-pack-picker.exe";
 
 interface RpcStatus {
   pid?: number;
@@ -214,17 +213,6 @@ async function deployAndReload(
   const coreDir = path.join(dataDir, "core");
   await mkdir(coreDir, { recursive: true });
   const builtDll = path.join(builtDir, "rustic_trainer.dll");
-  const builtPicker = path.join(builtDir, pickerFile);
-
-  if (
-    await stat(builtPicker)
-      .then((s) => s.isFile())
-      .catch(() => false)
-  ) {
-    const tmpPicker = path.join(coreDir, `.picker-${randomUUID()}.tmp`);
-    await copyFile(builtPicker, tmpPicker);
-    await rename(tmpPicker, path.join(coreDir, pickerFile));
-  }
 
   if (!liveStatus || typeof liveStatus.pid !== "number" || !liveStatus.reload) {
     const tmpCore = path.join(coreDir, `.core-${randomUUID()}.tmp`);

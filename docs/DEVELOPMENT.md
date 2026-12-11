@@ -26,7 +26,7 @@ Run from the repository root with the Windows x64 MSVC Rust target and `7z` avai
 pnpm package
 ```
 
-This writes `dist/Rustic-Trainer.zip` containing the resident REFramework loader, the Trainer core, the standalone pack path picker, the Lua debugger autorun script, and the bundled `pack-authoring/` directory.
+This writes `dist/Rustic-Trainer.zip` containing the resident REFramework loader, the Trainer core, the Lua debugger autorun script, and the bundled `pack-authoring/` directory.
 
 For a closed-source public release build (with `strip = "symbols"` and `--remap-path-prefix` to strip symbols and avoid embedding local workspace/Cargo paths, writing `dist/Rustic-Trainer-publish.zip`), run:
 
@@ -47,7 +47,7 @@ This incrementally builds the `core` feature using Cargo's `dev` profile (with d
 pnpm --silent debug --json reload --package dist/Rustic-Trainer.zip
 ```
 
-Reloading via `dev` or `reload --package` updates the Core, its pack path picker, and `locales/*.json`; changes to the resident loader, Lua files, or bundled Pack authoring tools apply on the next normal Fluffy installation. To reload the already installed Core in place, use **Debug → Reload Trainer**, press **Ctrl+Shift+F12**, or run `pnpm --silent debug --json reload`. Save Trainer settings before reloading; see [Core reload behavior](rustic-trainer-SPEC.md#core-reload).
+Reloading via `dev` or `reload --package` updates the Core and `locales/*.json`; changes to the resident loader, Lua files, or bundled Pack authoring tools apply on the next normal Fluffy installation. To reload the already installed Core in place, use **Debug → Reload Trainer**, press **Ctrl+Shift+F12**, or run `pnpm --silent debug --json reload`. Save Trainer settings before reloading; see [Core reload behavior](rustic-trainer-SPEC.md#core-reload).
 
 The Trainer uses `egui`, `egui_extras`, and `egui_inspection` 0.38 with `egui_plot` 0.39 (updated 2026-12-07), plus `egui-phosphor` 0.15 for UI icons. Those versions share the same `egui` types and require Rust 1.95 or newer. The DX12 texture uploader reads `ColorImage::pixels()`, and Pack previews use the texture resolution API. [egui 0.38](https://docs.rs/egui/0.38.0/egui/) · [egui_plot 0.39 dependencies](https://docs.rs/crate/egui_plot/0.39.0)
 

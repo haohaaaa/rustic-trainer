@@ -1,13 +1,19 @@
-use std::fs::File;
-use std::io::{self, Read, Seek, Write};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::thread::{self, JoinHandle};
 
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
-use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, ClipCursor, GetForegroundWindow,
+use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+    CoTaskMemFree, CoUninitialize,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::{
+    FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS,
+    FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+};
+use windows::Win32::UI::WindowsAndMessaging::{ClipCursor, GetForegroundWindow};
+use windows::core::w;
 
 #[derive(Clone, Copy)]
 pub(super) enum PackPathKind {
@@ -23,15 +29,25 @@ pub(super) struct PackPathPicker {
 }
 
 struct PickerJob {
-    child: Child,
-    output: File,
-    kind: PackPathKind,
+    thread: Option<JoinHandle<Result<Option<String>, String>>>,
+}
+
+impl PickerJob {
+    fn is_finished(&self) -> bool {
+        self.thread
+            .as_ref()
+            .is_none_or(JoinHandle::is_finished)
+    }
 }
 
 impl Drop for PickerJob {
     fn drop(&mut self) {
-        if matches!(self.child.try_wait(), Ok(None)) && self.child.kill().is_ok() {
-            let _ = self.child.wait();
+        // `ready_to_unload` waits for `is_finished()`; joining here ensures the OS
+        // thread has exited its entry point before `FreeLibrary` unloads the Core DLL.
+        if let Some(thread) = self.thread.take()
+            && thread.is_finished()
+        {
+            let _ = thread.join();
         }
     }
 }
@@ -41,66 +57,45 @@ impl PackPathPicker {
         self.job.is_some()
     }
 
+    pub(super) fn ready_to_unload(&self) -> bool {
+        self.job.as_ref().is_none_or(PickerJob::is_finished)
+    }
+
     pub(super) fn open(&mut self, parent: HWND, kind: PackPathKind) {
         if self.is_open() {
             return;
         }
         self.error = None;
-        match Self::launch(parent, kind) {
-            Ok(job) => self.job = Some(job),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                self.error =
-                    Some("Update Trainer from the full ZIP to install the path picker.".to_owned());
+        unsafe {
+            if GetForegroundWindow() == parent {
+                let _ = ReleaseCapture();
+                let _ = ClipCursor(None);
+            }
+        }
+        match thread::Builder::new()
+            .name("re4r-pack-picker".to_owned())
+            .spawn(move || request_path(kind))
+        {
+            Ok(thread) => {
+                self.job = Some(PickerJob {
+                    thread: Some(thread),
+                });
             }
             Err(error) => self.error = Some(error.to_string()),
         }
     }
 
-    fn launch(parent: HWND, kind: PackPathKind) -> io::Result<PickerJob> {
-        let game = std::env::current_exe()?;
-        let core = game
-            .parent()
-            .ok_or(io::ErrorKind::NotFound)?
-            .join(crate::reload_api::CORE_PATH);
-        let executable = core.with_file_name("re4r-pack-picker.exe");
-        let output = tempfile::tempfile()?;
-        let child = Command::new(executable)
-            .arg(match kind {
-                PackPathKind::Zip => "zip",
-                PackPathKind::Folder => "folder",
-            })
-            .stdin(Stdio::piped())
-            .stdout(output.try_clone()?)
-            .stderr(Stdio::null())
-            .spawn()?;
-        let mut job = PickerJob {
-            child,
-            output,
-            kind,
-        };
-        unsafe {
-            if GetForegroundWindow() == parent {
-                let _ = ReleaseCapture();
-                let _ = ClipCursor(None);
-                let _ = AllowSetForegroundWindow(job.child.id());
-            }
-        }
-        job.child
-            .stdin
-            .take()
-            .expect("piped picker stdin")
-            .write_all(&[1])?;
-        Ok(job)
-    }
-
     pub(super) fn poll(&mut self) {
-        let Some(job) = self.job.as_mut() else { return };
-        let result = match job.child.try_wait() {
-            Ok(None) => return,
-            Ok(Some(status)) => job.read_result(status.success()),
-            Err(error) => Err(error.to_string()),
+        if !self.job.as_ref().is_some_and(PickerJob::is_finished) {
+            return;
+        }
+        let Some(mut job) = self.job.take() else {
+            return;
         };
-        self.job = None;
+        let result = match job.thread.take().expect("picker thread").join() {
+            Ok(result) => result,
+            Err(_) => Err("Path picker stopped unexpectedly.".to_owned()),
+        };
         match result {
             Ok(Some(path)) => self.path = path,
             Ok(None) => (),
@@ -109,26 +104,116 @@ impl PackPathPicker {
     }
 }
 
-impl PickerJob {
-    fn read_result(&mut self, success: bool) -> Result<Option<String>, String> {
-        let mut text = String::new();
-        self.output
-            .rewind()
-            .and_then(|()| self.output.read_to_string(&mut text))
-            .map_err(|error| error.to_string())?;
-        if !success {
-            return Err(if text.is_empty() {
-                "Path picker stopped unexpectedly.".to_owned()
-            } else {
-                text
-            });
+fn request_path(kind: PackPathKind) -> Result<Option<String>, String> {
+    struct ComApartment;
+    impl Drop for ComApartment {
+        fn drop(&mut self) {
+            unsafe { CoUninitialize() };
         }
-        if text.is_empty() {
-            return Ok(None);
+    }
+
+    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
+        .ok()
+        .map_err(|error| error.to_string())?;
+    let _apartment = ComApartment;
+
+    let selected = show_dialog(kind).map_err(|error| error.to_string())?;
+    validate_selected_path(kind, selected)
+}
+
+fn validate_selected_path(
+    kind: PackPathKind,
+    selected: Option<String>,
+) -> Result<Option<String>, String> {
+    let Some(path) = selected else {
+        return Ok(None);
+    };
+    if matches!(kind, PackPathKind::Zip) && !crate::pack::is_zip_path(Path::new(&path)) {
+        return Err("Choose a ZIP file.".to_owned());
+    }
+    Ok(Some(path))
+}
+
+fn show_dialog(kind: PackPathKind) -> windows::core::Result<Option<String>> {
+    // Run unowned on a dedicated STA thread so the game window's message loop
+    // is never cross-thread disabled by a modal owner.
+    unsafe {
+        let dialog: IFileOpenDialog =
+            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        let options = FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR | FOS_PATHMUSTEXIST;
+        match kind {
+            PackPathKind::Folder => {
+                dialog.SetOptions(options | FOS_PICKFOLDERS)?;
+                dialog.SetTitle(w!("Choose a pack folder"))?;
+            }
+            PackPathKind::Zip => {
+                dialog.SetOptions(options | FOS_FILEMUSTEXIST)?;
+                dialog.SetTitle(w!("Choose a pack ZIP"))?;
+                dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
+                    pszName: w!("ZIP files"),
+                    pszSpec: w!("*.zip"),
+                }])?;
+            }
         }
-        if matches!(self.kind, PackPathKind::Zip) && !crate::pack::is_zip_path(Path::new(&text)) {
-            return Err("Choose a ZIP file.".to_owned());
+        match dialog.Show(None) {
+            Ok(()) => (),
+            Err(error) if error.code() == ERROR_CANCELLED.to_hresult() => return Ok(None),
+            Err(error) => return Err(error),
         }
-        Ok(Some(text))
+        let result = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let path = result.to_string();
+        CoTaskMemFree(Some(result.0.cast()));
+        Ok(Some(path?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+
+    use super::*;
+
+    #[test]
+    fn ready_to_unload_waits_for_picker_thread_exit() {
+        let (tx, rx) = mpsc::channel();
+        let thread = thread::spawn(move || {
+            let _ = rx.recv();
+            Ok(Some("C:\\packs\\demo.zip".to_owned()))
+        });
+        let mut picker = PackPathPicker {
+            job: Some(PickerJob {
+                thread: Some(thread),
+            }),
+            ..Default::default()
+        };
+
+        assert!(picker.is_open());
+        assert!(!picker.ready_to_unload());
+
+        tx.send(()).unwrap();
+        while !picker.ready_to_unload() {
+            thread::yield_now();
+        }
+        picker.poll();
+        assert!(!picker.is_open());
+        assert_eq!(picker.path, "C:\\packs\\demo.zip");
+        assert_eq!(picker.error, None);
+    }
+
+    #[test]
+    fn validate_selected_path_rejects_non_zip_for_zip_mode() {
+        assert_eq!(
+            validate_selected_path(PackPathKind::Zip, Some("C:\\packs\\demo.txt".to_owned())),
+            Err("Choose a ZIP file.".to_owned())
+        );
+        assert_eq!(
+            validate_selected_path(PackPathKind::Zip, Some("C:\\packs\\demo.ZIP".to_owned())),
+            Ok(Some("C:\\packs\\demo.ZIP".to_owned()))
+        );
+        assert_eq!(
+            validate_selected_path(PackPathKind::Folder, Some("C:\\packs\\demo".to_owned())),
+            Ok(Some("C:\\packs\\demo".to_owned()))
+        );
+        assert_eq!(validate_selected_path(PackPathKind::Zip, None), Ok(None));
     }
 }

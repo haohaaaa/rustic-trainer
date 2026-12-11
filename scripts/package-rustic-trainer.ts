@@ -99,10 +99,6 @@ try {
     path.join(builtCore, dll),
     path.join(core, "rustic_trainer_core.dll"),
   );
-  if (!nexus) {
-    const picker = "re4r-pack-picker.exe";
-    await fs.copyFile(path.join(builtCore, picker), path.join(core, picker));
-  }
   const builtLoader = await build("loader");
   const plugins = path.join(staging, "reframework", "plugins");
   await fs.mkdir(plugins, { recursive: true });

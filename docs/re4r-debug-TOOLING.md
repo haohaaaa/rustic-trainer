@@ -161,7 +161,7 @@ Use REA with the matching DLL or executable when source and TDB metadata leave b
 
 ## Core hot reload
 
-Use `pnpm package` from the repository root to build the archive. The [reload command](DEVELOPMENT.md#build-package-and-hot-reload) stages its Core and installs the packaged path picker. The [`WORKFLOW` development loop](rustic-trainer-WORKFLOW.md#development-loop) describes what to recheck after the Core changes.
+Use `pnpm package` from the repository root to build the archive. The [reload command](DEVELOPMENT.md#build-package-and-hot-reload) stages its Core. The [`WORKFLOW` development loop](rustic-trainer-WORKFLOW.md#development-loop) describes what to recheck after the Core changes.
 
 ## Terrain raycast probe
 

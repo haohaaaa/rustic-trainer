@@ -1,12 +1,12 @@
 # Rustic Trainer `MODULE_SPEC`
 
-Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12 叠加界面和本地调试入口。发行物为可通过 Fluffy 安装的 `dist/Rustic-Trainer.zip`，包含常驻 Loader、Trainer Core、独立 Pack 路径选择器、Lua 调试入口和 `reframework/data/rustic-trainer/pack-authoring/` 下的 [Pack 作者工具](pack-authoring-WORKFLOW.md)。安装见[使用说明](../README.md#installation)，构建与热重载见 [`DEV_GUIDE`](DEVELOPMENT.md#build-package-and-hot-reload)。过往验收的场景与版本见[验证记录](runtime-verification-VERIFICATION.md)。
+Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12 叠加界面和本地调试入口。发行物为可通过 Fluffy 安装的 `dist/Rustic-Trainer.zip`，包含常驻 Loader、Trainer Core、Lua 调试入口和 `reframework/data/rustic-trainer/pack-authoring/` 下的 [Pack 作者工具](pack-authoring-WORKFLOW.md)。安装见[使用说明](../README.md#installation)，构建与热重载见 [`DEV_GUIDE`](DEVELOPMENT.md#build-package-and-hot-reload)。过往验收的场景与版本见[验证记录](runtime-verification-VERIFICATION.md)。
 
 ## Core reload
 
 通过 **Debug → Reload Trainer**、**Ctrl+Shift+F12** 或 Debug CLI 可重载 Core。加载器检查兼容性后切换 Core。候选启动失败时恢复上一版 Core。若当前 Core 无法完成清理，加载器取消重载并保留当前版本。常驻 Loader 和 Lua 文件通过常规 Fluffy 安装更新。
 
-切换 Core 时清理 Trainer 的临时覆盖，新 Core 加载已保存的配置并按配置恢复 Debug 入口。游戏内已经生效的持久改动（如背包编辑）保留。ZIP 更新、路径选择器安装和 CLI 成功判定见 [Debug 重载契约](re4r-debug-SPEC.md#core-reload)。
+切换 Core 时清理 Trainer 的临时覆盖，新 Core 加载已保存的配置并按配置恢复 Debug 入口。游戏内已经生效的持久改动（如背包编辑）保留。ZIP 更新和 CLI 成功判定见 [Debug 重载契约](re4r-debug-SPEC.md#core-reload)。
 
 **验收**覆盖同一游戏进程中成功换代、旧 Core 卸载、候选失败时恢复、清理失败时取消，以及设置与运行时状态的对应恢复行为。
 

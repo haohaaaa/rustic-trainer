@@ -15,7 +15,6 @@ import { promisify } from "node:util";
 const coreDir = "reframework/data/rustic-trainer/core";
 const coreEntry = `${coreDir}/rustic_trainer_core.dll`;
 const stageSuffix = `${coreDir}/rustic_trainer_core.next.dll`;
-const pickerFile = "re4r-pack-picker.exe";
 const localesEntry = "reframework/data/rustic-trainer/locales/*.json";
 const execFileAsync = promisify(execFile);
 const pendingError =
@@ -64,27 +63,15 @@ export async function stageCoreFromPackage(archive: string, target: string) {
     throw new Error("Select the Rustic Trainer ZIP package.");
   }
   await assertNoPendingStage(target);
-  const [dll, picker] = await Promise.all([
-    extractFile(source, coreEntry),
-    extractFile(source, `${coreDir}/${pickerFile}`),
-  ]);
+  const dll = await extractFile(source, coreEntry);
   if (!isWindowsExecutable(dll)) {
     throw new Error("The ZIP does not contain the Windows Trainer core.");
-  }
-  // Older Trainer ZIPs do not have a separate picker.
-  if (picker.length > 0 && !isWindowsExecutable(picker)) {
-    throw new Error("The ZIP contains an invalid Windows path picker.");
   }
 
   const directory = path.dirname(target);
   const temporary = path.join(directory, `.core-${randomUUID()}.tmp`);
-  const temporaryPicker = path.join(directory, `.picker-${randomUUID()}.tmp`);
   try {
     await writeFile(temporary, dll, { flag: "wx" });
-    if (picker.length > 0) {
-      await writeFile(temporaryPicker, picker, { flag: "wx" });
-      await rename(temporaryPicker, path.join(directory, pickerFile));
-    }
     const localesDir = path.join(path.dirname(directory), "locales");
     await mkdir(localesDir, { recursive: true });
     await execFileAsync(
@@ -110,6 +97,5 @@ export async function stageCoreFromPackage(archive: string, target: string) {
     throw error;
   } finally {
     await unlink(temporary).catch(() => {});
-    await unlink(temporaryPicker).catch(() => {});
   }
 }
