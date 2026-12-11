@@ -2,6 +2,8 @@
 
 这些条目整理自原开发笔记。原记录未标明逐项验证日期或游戏构建，复现前应核对当前游戏、REFramework 和依赖版本。行为契约见 [Trainer `MODULE_SPEC`](rustic-trainer-SPEC.md)。源码入口见[调试 `REFERENCE`](re4r-debug-REFERENCE.md)。
 
+上传 Trainer 到 Nexus Mods 时，查阅 [Nexus Mods 发布 `PITFALL`](nexus-release-PITFALL.md)中的 `.exe` 限制与上传包选择。
+
 ## 输入穿透、双光标和暂停菜单
 
 - **输入穿透**：屏蔽 Win32 消息后，游戏仍可能通过托管 HID 或 GUI 接口读取输入。RE Engine 同时使用 `WM_INPUT` 和托管层的键鼠、指令与 GUI 查询。
