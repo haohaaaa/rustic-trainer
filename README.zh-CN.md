@@ -6,18 +6,29 @@
 
 ## 界面预览
 
+### 功能实机展示
+
+| 运行时换装与跨包混搭 | 单独装备可复用部件（无需重启游戏） |
+| :---: | :---: |
+| <img src="docs/assets/costume/image.png" alt="运行时换装与跨包混搭" width="420"> | <img src="docs/assets/costume/runtime-pack.png" alt="运行时单独装备可复用部件" width="420"> |
+
+| 接管当前队友控制权 | 自由混搭骨骼、动作库与语音 | 动作与表情播放器 |
+| :---: | :---: | :---: |
+| <img src="docs/assets/partner-control/control-ashley.png" alt="接管当前队友控制权" width="280"> | <img src="docs/assets/partner-control/image.png" alt="自由混搭骨骼、动作库与语音" width="280"> | <img src="docs/assets/motion/kick-them.png" alt="动作与表情播放器" width="280"> |
+
+| 地形支撑与碰撞可视化 | 攀爬场景外山体与路径点 | 湖岸探索与沉船区域 |
+| :---: | :---: | :---: |
+| <img src="docs/assets/terrain-support/terrain-and-visualization.png" alt="地形支撑与碰撞可视化" width="280"> | <img src="docs/assets/terrain-support/lago-mountain.png" alt="地形支撑爬山与路径点" width="280"> | <img src="docs/assets/terrain-support/lago-bank.png" alt="湖岸探索" width="280"> |
+
+### 主题与标签页
+
 | 浅色主题（Light） | 深色主题（Dark） |
 | :---: | :---: |
 | <img src="docs/assets/light-all.png" alt="Rustic Trainer 浅色主题" width="420"> | <img src="docs/assets/dark-all.png" alt="Rustic Trainer 深色主题" width="420"> |
 
-### 运行时 Mod 资源包（Packs）
-
 | 资源包库与角色切换 | 套装预览与可复用部件 | 全局资源替换（Resource mods） |
 | :---: | :---: | :---: |
 | <img src="docs/assets/dark-packs-library.png" alt="资源包库" width="280"> | <img src="docs/assets/dark-packs-outfit-detail.png" alt="套装与部件详情" width="280"> | <img src="docs/assets/dark-packs-resources.png" alt="全局资源替换" width="280"> |
-
-<details>
-<summary>更多标签页截图（Player、Weapon、Inventory、World、Stats、Misc、Settings）</summary>
 
 | Player | Weapon | Inventory | World |
 | :---: | :---: | :---: | :---: |
@@ -26,8 +37,6 @@
 | Stats | Misc | Settings |
 | :---: | :---: | :---: |
 | <img src="docs/assets/dark-stats.png" alt="Stats" width="280"> | <img src="docs/assets/dark-misc.png" alt="Misc" width="280"> | <img src="docs/assets/dark-settings.png" alt="Settings" width="280"> |
-
-</details>
 
 ## 安装方法
 

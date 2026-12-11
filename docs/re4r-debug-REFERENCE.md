@@ -32,6 +32,7 @@ Use [SDK export tools](re4r-debug-TOOLING.md#sdk-exports) for the running game b
    - `repository/installed/github.com/alphazolam/EMV-Engine`（模型资源表、对象控制和 Lua 生成工具）
    - `repository/installed/github.com/NSACloud/RE-Asset-Library`（PAK 资产浏览、文件路径表及导出流程）
    - `repository/installed/github.com/NSACloud/RE-Mesh-Editor`（RE Engine 网格和材质格式及 Blender 导入导出）
+   - `repository/installed/github.com/LiterallyMetaphorical/RE4R-AP-Wizard`（`assets/Lua/ArchipelagoRE4R/` 与 `assets/Data/` 含道具注入、拾取点数据、世界标记、打字机传送及佣兵模式 Lua 实现）
 
 For an example of reading the current preset, listing outfits and checking an SDK write, see the [outfit Lua reference](../lua/reference/player-outfit.lua).
 

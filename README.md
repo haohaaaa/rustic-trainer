@@ -6,18 +6,29 @@ An in-game trainer and runtime mod pack manager for **Resident Evil 4 Remake** (
 
 ## Screenshots
 
+### Feature Showcase
+
+| Runtime Outfit & Part Mixing | Equip Reusable Parts Individually |
+| :---: | :---: |
+| <img src="docs/assets/costume/image.png" alt="Runtime Outfit and Part Mixing" width="420"> | <img src="docs/assets/costume/runtime-pack.png" alt="Equip Reusable Parts at Runtime" width="420"> |
+
+| Control Active Partner | Mix Skeleton, Motion & Voice | Motion & Facial Player |
+| :---: | :---: | :---: |
+| <img src="docs/assets/partner-control/control-ashley.png" alt="Control Active Partner" width="280"> | <img src="docs/assets/partner-control/image.png" alt="Mix Skeleton Motion and Voice" width="280"> | <img src="docs/assets/motion/kick-them.png" alt="Motion and Facial Player" width="280"> |
+
+| Terrain Support & Visualization | Climb Out-of-Bounds & Waypoints | Lakeside Exploration |
+| :---: | :---: | :---: |
+| <img src="docs/assets/terrain-support/terrain-and-visualization.png" alt="Terrain Support and Visualization" width="280"> | <img src="docs/assets/terrain-support/lago-mountain.png" alt="Climb Mountain with Terrain Support and Waypoints" width="280"> | <img src="docs/assets/terrain-support/lago-bank.png" alt="Lakeside Exploration with Terrain Support" width="280"> |
+
+### UI Themes & Tabs
+
 | Light Theme | Dark Theme |
 | :---: | :---: |
 | <img src="docs/assets/light-all.png" alt="Rustic Trainer Light Theme" width="420"> | <img src="docs/assets/dark-all.png" alt="Rustic Trainer Dark Theme" width="420"> |
 
-### Runtime Mod Packs
-
-| Outfit Library & Character | Outfit Preview & Reusable Parts | Resource Mods |
+| Pack Library | Outfit Detail & Reusable Parts | Resource Mods |
 | :---: | :---: | :---: |
 | <img src="docs/assets/dark-packs-library.png" alt="Pack Library" width="280"> | <img src="docs/assets/dark-packs-outfit-detail.png" alt="Outfit Detail & Reusable Parts" width="280"> | <img src="docs/assets/dark-packs-resources.png" alt="Resource Mods" width="280"> |
-
-<details>
-<summary>More Tabs (Player, Weapon, Inventory, World, Stats, Misc, Settings)</summary>
 
 | Player | Weapon | Inventory | World |
 | :---: | :---: | :---: | :---: |
@@ -26,8 +37,6 @@ An in-game trainer and runtime mod pack manager for **Resident Evil 4 Remake** (
 | Stats | Misc | Settings |
 | :---: | :---: | :---: |
 | <img src="docs/assets/dark-stats.png" alt="Stats Tab" width="280"> | <img src="docs/assets/dark-misc.png" alt="Misc Tab" width="280"> | <img src="docs/assets/dark-settings.png" alt="Settings Tab" width="280"> |
-
-</details>
 
 ## Installation
 
