@@ -8,6 +8,8 @@ use egui::{
 };
 
 use crate::abi::Api;
+mod body_shape;
+
 use crate::config::{
     CheatSettings, DEFAULT_SPEED, DisplaySettings, FontPreset, MAX_FONT_SIZE, MAX_IDLE_OPACITY,
     MAX_SPEED, MIN_FONT_SIZE, MIN_IDLE_OPACITY, MIN_SPEED, MotionFavorite, SceneEntry,
@@ -420,6 +422,7 @@ impl Overlay {
         api: Api,
         game_hdr_enabled: bool,
         snapshot: Snapshot,
+        body_shape_bones: &crate::game::body_shape::BoneCatalogs,
         mesh_parts: &MeshPartsView,
         partner_mesh_parts: &MeshPartsView,
         player_outfit: Option<&PlayerOutfitView>,
@@ -493,7 +496,7 @@ impl Overlay {
         }
         let native_ppp = renderer_ref.dpi_scale();
 
-        let mut next_cheats = cheats;
+        let mut next_cheats = cheats.clone();
         let (toggle_free_cam_hotkey, toggle_free_cam_lock_hotkey) =
             self.input.take_free_cam_hotkey_toggles();
         let (toggle_hide_player_hotkey, toggle_stealth_hotkey, toggle_freeze_partner_hotkey) =
@@ -1012,6 +1015,7 @@ impl Overlay {
                             ui,
                             &mut close_clicked,
                             &mut UiState {
+                                body_shape_bones,
                                 query: &mut query,
                                 active_tab: &mut active_tab,
                                 display: &mut display,
@@ -1606,7 +1610,7 @@ impl Overlay {
         if reset_clicked {
             let defaults = TrainerConfig::default();
             self.display = defaults.display.clone();
-            next_cheats = defaults.cheats;
+            next_cheats = defaults.cheats.clone();
             self.motion_favorites = defaults.motion_favorites.clone();
             self.config_feedback = match save_config(self.data_dir.as_deref(), defaults) {
                 Ok(()) => Some("Reset to defaults (all cheats off) & saved"),
@@ -1792,7 +1796,7 @@ impl Overlay {
             selected_waypoint_pos(&self.waypoints, self.selected_waypoint_id).is_some();
         let sanitized_cheats = next_cheats.sanitized();
         RenderOutcome {
-            updated_cheats: (sanitized_cheats != cheats).then_some(sanitized_cheats),
+            updated_cheats: (sanitized_cheats != cheats).then(|| sanitized_cheats.clone()),
             actions,
             wants_keyboard,
             block_escape,
@@ -1840,6 +1844,7 @@ fn capture_renderer_png(
 }
 
 pub(super) struct UiState<'a> {
+    pub(super) body_shape_bones: &'a crate::game::body_shape::BoneCatalogs,
     pub(super) mesh_parts: &'a MeshPartsView,
     pub(super) partner_mesh_parts: &'a MeshPartsView,
     pub(super) player_outfit: Option<&'a PlayerOutfitView>,
@@ -2006,7 +2011,7 @@ fn draw_contents(
         tab,
         CategoryTab::Player,
         query,
-        "player partner invisible hide model outfit costume apparel visibility stealth undetectable enemy aggro holster equipped weapon gun dirty clean wet physics hair cloth chain mesh parts jacket injured danger pose lookat look at eyes head skeleton proportions motion bank action voice sbnk ada ashley cha8 animation",
+        "player partner invisible hide model outfit costume apparel visibility stealth undetectable enemy aggro holster equipped weapon gun dirty clean wet physics hair cloth chain mesh parts jacket injured danger pose lookat look at eyes head skeleton proportions body shape bodyslide shoulder width torso arm leg motion bank action voice sbnk ada ashley cha8 animation",
         "visibility",
     );
     let show_teleport = feature_visible_loc(
@@ -3391,6 +3396,7 @@ mod tests {
         use crate::{config::UiTheme, game::Capabilities};
 
         let mut state = UiState {
+            body_shape_bones: &Default::default(),
             mesh_parts: &Default::default(),
             partner_mesh_parts: &Default::default(),
             player_control: &Default::default(),
@@ -3764,6 +3770,7 @@ mod tests {
         let mut cheats = Default::default();
         let mut actions = Default::default();
         let mut state = UiState {
+            body_shape_bones: &Default::default(),
             mesh_parts: &Default::default(),
             partner_mesh_parts: &Default::default(),
             player_control: &Default::default(),

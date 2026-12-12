@@ -864,7 +864,7 @@ impl Game {
         api: Api,
         state: &mut GameState,
         player: Object,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         set_health: Option<i32>,
         restore_full_health: bool,
     ) -> Option<Meter> {
@@ -918,7 +918,7 @@ impl Game {
         api: Api,
         state: &mut GameState,
         player: Object,
-        settings: CheatSettings,
+        settings: &CheatSettings,
     ) {
         if !self.capabilities.move_speed {
             return;
@@ -1085,7 +1085,7 @@ impl Game {
         api: Api,
         state: &mut GameState,
         player: Object,
-        settings: CheatSettings,
+        settings: &CheatSettings,
     ) {
         if let Some(get_body) = self.convenience.char_body_game_object
             && let Some(player_body) = api.object(get_body, player)
@@ -1209,7 +1209,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         set_health: Option<i32>,
     ) -> Option<Meter> {
         let (Some(manager), Some(list_field), Some(get_count), Some(get_item)) = (
@@ -1417,7 +1417,7 @@ impl Game {
         &self,
         api: Api,
         cs_inventory: Object,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         repair_once: bool,
         set_durability: Option<i32>,
     ) -> Option<Meter> {
@@ -1953,7 +1953,7 @@ impl Game {
         state: &mut GameState,
         player: Object,
         head: Option<Object>,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &mut ActionRequests,
         snapshot: &mut Snapshot,
     ) {
@@ -3149,7 +3149,7 @@ impl Game {
         state: &mut GameState,
         player: Object,
         player_body_go: Option<Object>,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
         now: Instant,

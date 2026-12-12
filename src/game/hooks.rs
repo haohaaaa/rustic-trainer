@@ -753,7 +753,7 @@ pub(super) unsafe extern "C" fn post_player_body_late_update(
     }
 }
 
-pub fn sync_hook_settings(settings: CheatSettings) {
+pub fn sync_hook_settings(settings: &CheatSettings) {
     if !settings.third_person_rifle_aim {
         RIFLE_AIM_WEAPON.store(0, Ordering::Relaxed);
     }

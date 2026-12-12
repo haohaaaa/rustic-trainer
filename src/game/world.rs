@@ -1422,7 +1422,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
     ) {
@@ -1439,7 +1439,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
     ) {
@@ -1510,7 +1510,7 @@ impl Game {
     pub(super) fn process_campaign(
         &self,
         api: Api,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
     ) {
@@ -1564,7 +1564,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
     ) {
@@ -1689,7 +1689,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
     ) {
         if let Some(slot) = actions.quick_save_slot {
@@ -1900,7 +1900,7 @@ impl Game {
         api: Api,
         state: &mut GameState,
         player: Object,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
     ) {
@@ -2146,7 +2146,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         snapshot: &mut Snapshot,
     ) {
         if !settings.item_esp {

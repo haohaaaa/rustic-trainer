@@ -1,4 +1,5 @@
 mod action_voice;
+pub(crate) mod body_shape;
 mod camera;
 mod character_spawn;
 mod costume;
@@ -803,6 +804,7 @@ enum PlayerWallhackState {
 #[derive(Default)]
 pub struct GameState {
     character_spawns: CharacterSpawns,
+    pub(crate) body_shapes: body_shape::BodyShapeState,
     last_god_mode: Option<(usize, bool)>,
     last_partner_god_mode: Option<bool>,
     speed_baselines: HashMap<usize, ([f32; MOVE_SPEED_FIELDS.len()], f32)>,
@@ -883,7 +885,7 @@ pub struct GameState {
 }
 
 impl GameState {
-    pub fn is_clean_for_reload(&self, defaults: CheatSettings) -> bool {
+    pub fn is_clean_for_reload(&self, defaults: &CheatSettings) -> bool {
         !self.needs_sync(defaults)
             && self.frozen_partner_axis_anchors.is_empty()
             && !self.mesh_parts.has_overrides()
@@ -892,8 +894,9 @@ impl GameState {
             && !self.partner_motion_bank.is_overridden()
     }
 
-    pub fn needs_sync(&self, settings: CheatSettings) -> bool {
+    pub fn needs_sync(&self, settings: &CheatSettings) -> bool {
         self.character_spawns.needs_sync()
+            || self.body_shapes.has_targets()
             || self.player_control.has_partner_control()
             || self.player_outfit.pending()
             || self.partner_outfit.pending()
@@ -1025,6 +1028,7 @@ pub struct Game {
     progression: ProgressionTargets,
     convenience: ConvenienceTargets,
     mesh_targets: Option<MeshTargets>,
+    body_shape: Option<body_shape::BodyShapeMethods>,
     player_outfit: Option<PlayerOutfitMethods>,
     motion_bank: Option<motion_bank::MotionBankMethods>,
     action_voice: Option<action_voice::ActionVoiceMethods>,
@@ -1222,6 +1226,7 @@ impl Game {
             currency,
             world,
             extras: extras::ExtrasMethods::resolve(api),
+            body_shape: body_shape::BodyShapeMethods::resolve(api),
             capabilities,
         })
     }
@@ -1250,7 +1255,7 @@ impl Game {
         base_player
     }
 
-    pub fn restore_for_reload(&self, api: Api, state: &mut GameState, defaults: CheatSettings) {
+    pub fn restore_for_reload(&self, api: Api, state: &mut GameState, defaults: &CheatSettings) {
         let restore_mesh = |parts: &MeshPartsState| {
             parts.has_overrides().then(|| MeshPartsAction {
                 revision: parts.view().revision,
@@ -1273,13 +1278,19 @@ impl Game {
             ..ActionRequests::default()
         };
         self.tick(api, state, defaults, actions);
+        self.sync_body_shapes(
+            api,
+            &mut state.body_shapes,
+            [None; 2],
+            &defaults.body_shapes,
+        );
     }
 
     pub fn tick(
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         mut actions: ActionRequests,
     ) -> Snapshot {
         state.pack_actors = Default::default();
@@ -1293,7 +1304,7 @@ impl Game {
         self.process_currency(api, &actions, &mut snapshot);
         self.process_progression(api, state, settings, &actions, &mut snapshot);
         self.process_global_convenience(api, state, settings, &actions);
-        snapshot.mercenaries = self.update_mercenaries(api, &settings, &actions, state);
+        snapshot.mercenaries = self.update_mercenaries(api, settings, &actions, state);
 
         let base_player = self.base_player(api);
         let gui_input_level = base_player.and_then(|_| self.gui_input_level(api));
@@ -1310,6 +1321,12 @@ impl Game {
             actions.partner_spawn = None;
         }
         let Some(base_player) = base_player else {
+            self.sync_body_shapes(
+                api,
+                &mut state.body_shapes,
+                [None; 2],
+                &settings.body_shapes,
+            );
             self.process_extras_actions(api, None, None, &actions);
             state.mesh_parts.clear();
             state.partner_mesh_parts.clear();
@@ -1402,6 +1419,19 @@ impl Game {
             settings,
             &mut actions,
             &mut snapshot,
+        );
+        snapshot.body_shape_characters = self.sync_body_shapes(
+            api,
+            &mut state.body_shapes,
+            [
+                (!state.player_outfit.pending()).then_some(outfit_target),
+                state
+                    .pack_actors
+                    .partner
+                    .filter(|_| !state.partner_outfit.pending())
+                    .map(Object::from_addr),
+            ],
+            &settings.body_shapes,
         );
         self.update_character_spawns(
             api,
@@ -1590,25 +1620,25 @@ mod tests {
     fn game_state_requests_sync_when_disabling_active_modifiers() {
         let mut state = GameState::default();
         let off = CheatSettings::default();
-        assert!(!state.needs_sync(off));
+        assert!(!state.needs_sync(&off));
 
         state.last_god_mode = Some((0x1234, true));
-        assert!(state.needs_sync(off));
+        assert!(state.needs_sync(&off));
         state.last_god_mode = Some((0x1234, false));
 
         state.last_game_speed = Some(2.0);
-        assert!(state.needs_sync(off));
+        assert!(state.needs_sync(&off));
         state.last_game_speed = Some(1.0);
-        assert!(!state.needs_sync(off));
+        assert!(!state.needs_sync(&off));
 
         state
             .reticle_baselines
             .insert(0x5678, ([10.0, 2.0, 1.0, 5.0], true));
-        assert!(state.needs_sync(off));
+        assert!(state.needs_sync(&off));
         state.reticle_baselines.clear();
 
         state.last_rank_locked = Some(true);
-        assert!(state.needs_sync(off));
+        assert!(state.needs_sync(&off));
     }
 
     #[test]

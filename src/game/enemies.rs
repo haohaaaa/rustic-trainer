@@ -30,7 +30,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         weaken_once: bool,
         move_to_player: bool,
         stagger_nearby: bool,

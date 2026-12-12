@@ -774,6 +774,13 @@ pub(super) fn draw_visibility_stealth_card(
                 "Remap player bone lengths & shoulder width after animation update. Pair with Cross-Character Outfit Swap to play as Ada/Ashley with female proportions while keeping full shooting, aiming, inventory & interactions.",
             );
         });
+        super::body_shape::draw(
+            ui,
+            &mut state.cheats.body_shapes,
+            snapshot.body_shape_characters,
+            state.body_shape_bones,
+            interactive,
+        );
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             let label = ui.label(hl(ui, "Motion bank"));

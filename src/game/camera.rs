@@ -263,7 +263,7 @@ impl Game {
         api: Api,
         state: &mut GameState,
         player: Option<Object>,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
     ) {
@@ -479,7 +479,7 @@ impl Game {
         api: Api,
         state: &mut GameState,
         main_cam_ctrl: Object,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         is_aiming: bool,
     ) {
         let (
@@ -566,7 +566,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         step_input: bool,
     ) -> Option<[f32; 3]> {
         if !settings.free_cam || !api.game_thread_ready() {
@@ -625,7 +625,7 @@ impl Game {
         state: &mut GameState,
         cam_go: Object,
         main_cam_ctrl: Option<Object>,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         step_input: bool,
     ) -> Option<[f32; 3]> {
         let (Some(get_transform), Some(get_pos), Some(set_pos), Some(get_rot), Some(set_rot)) = (
@@ -789,7 +789,7 @@ impl Game {
         main_cam_go: Option<Object>,
         main_cam_ctrl: Option<Object>,
         player: Option<Object>,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
     ) {

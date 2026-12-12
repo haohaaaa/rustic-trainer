@@ -26,6 +26,7 @@ Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12
 
 - **Player → Visibility & Stealth → Control character** 根据当前章节的头身资源和服装目录提供角色。**Switch to …** 在原玩家所在位置附近寻找地面，安置新角色后切换输入与主相机。若游戏重置位置或区域，Trainer 尝试重新放置一次。找不到可用地面或纠正后仍偏离时取消切换。**Warp to original** 使用同一落点判定。**Restore original** 交回控制权后清理临时角色。
 - **Player outfit** 跟随当前操控角色，列出本人和可用的 `[Cross]` 服装，显示资源名和预设 ID。**Restore original outfit** 恢复该角色首次换装前的外观。**Skeleton proportions** 和 **Motion bank** 可选择原始、Ada 或 Ashley 预设，切回 **Original** 可恢复原始设置。
+- **Player → Visibility & Stealth → Body shape** 提供原版 Body Slide Framework 1.1.3 的 22 个体型滑条。骨骼编辑器支持搜索、筛选已修改的骨骼、等比或逐轴缩放、左右联动及单骨骼重置。面板可暂停调整、预览原始体型，并补偿部分子骨骼的大小。当前玩家和队友按角色保存，**Save config** 保留调整，**Reset body shape** 恢复所选角色的原始缩放。换装或切换角色时，调整应用到新的身体模型。热重载时恢复旧模型的缩放并重新读取已保存的配置。
 - **Player → Partner Controls & Posing** 的 **Partner outfit** 沿用当前队友的角色上下文和 AI。**Partner motion bank** 切换身体动作库并保留队友专用动作。换装前恢复当前身体的原库，新队友默认使用自己的原库。**Control current Ashley (experimental)** 接管现有 Ashley 的输入与主相机，**Return to original player** 或热重载会归还控制，原队友可恢复 AI。
 - Leon 独处且位于当前支持的章节 `23200`、场景 `51101` 时，可使用 **Spawn Ashley** 或 **Spawn Luis**，一次保留一名召唤队友。**Remove spawned partner** 清理召唤对象。
 - **World → Enemies & 3D ESP → Spawn enemy** 支持按名称或代号搜索，用 **Available in this area only** 筛选，灰项悬停显示阻塞原因。目录可用性随区域资源和场景约束变化。找不到可用地面时不提交生成。Trainer 最多追踪 16 个生成的敌人，同时受游戏自身上限约束。通过 **Remove all spawned enemies** 批量清理。特殊遭遇的首领与部件仍受场景限制。

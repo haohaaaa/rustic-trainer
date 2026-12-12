@@ -698,7 +698,10 @@ pub enum LaserMode {
     PureScope,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+mod body_shape;
+pub(crate) use body_shape::*;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CheatSettings {
     pub keep_health_full: bool,
@@ -847,6 +850,7 @@ pub struct CheatSettings {
     pub melee_on_demand_type: MeleeOnDemandType,
     pub melee_on_demand_include_dead: bool,
     pub skeleton_preset: SkeletonPreset,
+    pub(crate) body_shapes: BodyShapes,
     pub motion_bank_preset: MotionBankPreset,
     pub action_voice_preset: ActionVoicePreset,
     pub weapon_damage_multiplier: f32,
@@ -989,6 +993,7 @@ impl Default for CheatSettings {
             melee_on_demand_type: MeleeOnDemandType::RoundKick,
             melee_on_demand_include_dead: false,
             skeleton_preset: SkeletonPreset::Original,
+            body_shapes: BodyShapes::default(),
             motion_bank_preset: MotionBankPreset::Original,
             action_voice_preset: ActionVoicePreset::Original,
             weapon_damage_multiplier: DEFAULT_WEAPON_RATE,
@@ -1006,8 +1011,9 @@ impl Default for CheatSettings {
 }
 
 impl CheatSettings {
-    pub fn sanitized(self) -> Self {
+    pub fn sanitized(&self) -> Self {
         Self {
+            body_shapes: self.body_shapes.clone().sanitized(),
             move_speed: sanitize_f32(self.move_speed, DEFAULT_SPEED, MIN_SPEED, MAX_SPEED),
             fire_rate: sanitize_f32(
                 self.fire_rate,
@@ -1267,11 +1273,11 @@ impl CheatSettings {
                 MIN_ENEMY_HP_MULT,
                 MAX_ENEMY_HP_MULT,
             ),
-            ..self
+            ..self.clone()
         }
     }
 
-    pub fn camera_overrides_active(self) -> bool {
+    pub fn camera_overrides_active(&self) -> bool {
         (self.fov_multiplier - DEFAULT_FOV_MULTIPLIER).abs() > 0.001
             || (self.fov_offset - DEFAULT_FOV_OFFSET).abs() > 0.01
             || (self.camera_distance_offset - DEFAULT_CAMERA_DISTANCE_OFFSET).abs() > 0.001
@@ -1284,42 +1290,42 @@ impl CheatSettings {
             || self.laser_beam
     }
 
-    pub fn enemy_modifiers_active(self) -> bool {
+    pub fn enemy_modifiers_active(&self) -> bool {
         (self.enemy_speed - DEFAULT_ENEMY_SPEED).abs() > 0.01
             || (self.enemy_scale - DEFAULT_CHAR_SCALE).abs() > 0.01
             || (self.enemy_hp_multiplier - DEFAULT_ENEMY_HP_MULT).abs() > 0.01
             || self.enemy_invisible
     }
 
-    pub fn any_axis_frozen(self) -> bool {
+    pub fn any_axis_frozen(&self) -> bool {
         self.freeze_position || self.freeze_pos_x || self.freeze_pos_y || self.freeze_pos_z
     }
 
-    pub fn any_partner_axis_frozen(self) -> bool {
+    pub fn any_partner_axis_frozen(&self) -> bool {
         self.freeze_partner_position
             || self.freeze_partner_x
             || self.freeze_partner_y
             || self.freeze_partner_z
     }
 
-    pub fn flashlight_overrides_active(self) -> bool {
+    pub fn flashlight_overrides_active(&self) -> bool {
         (self.flashlight_intensity - DEFAULT_FLASHLIGHT_INTENSITY).abs() > 0.01
             || (self.flashlight_range - DEFAULT_FLASHLIGHT_RANGE).abs() > 0.01
             || self.flashlight_cone > 1.0
             || self.flashlight_tint_enabled
     }
 
-    pub fn player_backlight_overrides_active(self) -> bool {
+    pub fn player_backlight_overrides_active(&self) -> bool {
         self.player_backlight_disable
             || (self.player_backlight_intensity - DEFAULT_BACKLIGHT_INTENSITY).abs() > 0.01
             || self.player_backlight_tint_enabled
     }
 
-    pub fn sun_overrides_active(self) -> bool {
+    pub fn sun_overrides_active(&self) -> bool {
         (self.sun_intensity - DEFAULT_SUN_INTENSITY).abs() > 0.01 || self.sun_tint_enabled
     }
 
-    pub fn lighting_overrides_active(self) -> bool {
+    pub fn lighting_overrides_active(&self) -> bool {
         self.manual_exposure
             || (self.tone_contrast - DEFAULT_TONE_CONTRAST).abs() > 0.01
             || self.disable_vignette
@@ -1333,8 +1339,9 @@ impl CheatSettings {
             || self.light_debug_overlay
     }
 
-    pub fn any_enabled(self) -> bool {
+    pub fn any_enabled(&self) -> bool {
         self.keep_health_full
+            || self.body_shapes.has_adjustments()
             || self.god_mode
             || self.infinite_ammo
             || self.no_recoil
@@ -1570,6 +1577,42 @@ mod tests {
     };
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn body_shape_profiles_round_trip_by_character_and_clamp_multipliers() {
+        use super::{BodyShape, BodyShapeCharacter};
+
+        let config = TrainerConfig::from_json_str(
+            r#"{
+                "cheats": {"body_shapes": {
+                    "leon": {"sliders":{"head_size":1.1}},
+                    "ada": {"sliders":{"hip_width":4.0}, "bones":{"L_Hand":[0.1,1.1,1.0]}},
+                    "wesker": {"keep_children_size":false}
+                }}
+            }"#,
+        )
+        .unwrap();
+        let shapes = &config.cheats.body_shapes;
+        assert_eq!(shapes.get(BodyShapeCharacter::Leon).scale("head_size"), 1.1);
+        assert_eq!(shapes.get(BodyShapeCharacter::Ada).scale("head_size"), 1.0);
+        assert_eq!(
+            shapes.get(BodyShapeCharacter::Ashley).as_ref(),
+            &BodyShape::default()
+        );
+        assert_eq!(
+            shapes.get(BodyShapeCharacter::Ada).scale("hip_width"),
+            super::BODY_SHAPE_MAX
+        );
+        assert_eq!(
+            shapes.get(BodyShapeCharacter::Ada).bones["L_Hand"],
+            [0.2, 1.1, 1.0]
+        );
+        assert!(!shapes.get(BodyShapeCharacter::Wesker).keep_children_size);
+        assert_eq!(
+            TrainerConfig::from_json_str(&config.to_json_pretty().unwrap()),
+            Some(config)
+        );
+    }
 
     #[test]
     fn retired_experiment_fields_do_not_reset_saved_settings() {

@@ -62,6 +62,7 @@ struct PresentedFrame {
     sampled_at: Option<Instant>,
     game_hdr_enabled: bool,
     snapshot: Snapshot,
+    body_shape_bones: game::body_shape::BoneCatalogs,
     mesh_parts: Arc<MeshPartsView>,
     partner_mesh_parts: Arc<MeshPartsView>,
     player_outfit: Option<PlayerOutfitView>,
@@ -198,6 +199,7 @@ pub(crate) struct Snapshot {
     pub capabilities: Capabilities,
     pub health: Option<Meter>,
     pub partner_health: Option<Meter>,
+    pub body_shape_characters: [Option<crate::config::BodyShapeCharacter>; 2],
     pub ammo: Option<Meter>,
     pub knife_durability: Option<Meter>,
     pub armor_durability: Option<Meter>,
@@ -314,7 +316,7 @@ unsafe extern "C" fn start(parameters: *const c_void, loader: HostApi) -> bool {
         initial_config.display.debug_log_level,
         initial_config.display.debug_rpc_enabled,
     );
-    game::sync_hook_settings(initial_config.cheats);
+    game::sync_hook_settings(&initial_config.cheats);
 
     let mut runtime = Runtime::default();
     runtime.packs.set_data_dir(data_dir.as_deref());
@@ -324,7 +326,7 @@ unsafe extern "C" fn start(parameters: *const c_void, loader: HostApi) -> bool {
     let _ = RELOAD_HOST.set(loader);
     *HOST.lock().expect("core host") = Some(Arc::new(Host {
         api,
-        cheats: Mutex::new(initial_config.cheats),
+        cheats: Mutex::new(initial_config.cheats.clone()),
         actions: Mutex::new(ActionRequests::default()),
         snapshot: Mutex::new(PresentedFrame::default()),
         runtime: Mutex::new(runtime),
@@ -362,7 +364,7 @@ extern "C" fn prepare_reload() -> bool {
         return false;
     }
     let defaults = CheatSettings::default();
-    game::sync_hook_settings(defaults);
+    game::sync_hook_settings(&defaults);
     game::set_block_game_input(false, false, false);
     let runtime = &mut *runtime;
     let actors = runtime.state.pack_actors;
@@ -373,13 +375,13 @@ extern "C" fn prepare_reload() -> bool {
     }
     if host.api.game_thread_ready() {
         if let Some(Some(game)) = runtime.game.get() {
-            game.restore_for_reload(host.api, &mut runtime.state, defaults);
+            game.restore_for_reload(host.api, &mut runtime.state, &defaults);
         }
         runtime.terrain.update(host.api, false, None);
     }
     let audio_restored = runtime.sound.restore_for_reload(host.api);
     audio_restored
-        && runtime.state.is_clean_for_reload(defaults)
+        && runtime.state.is_clean_for_reload(&defaults)
         && !runtime.terrain.has_tiles()
         && host
             .overlay
@@ -400,8 +402,12 @@ extern "C" fn shutdown() {
 extern "C" fn cancel_reload() {
     debug::resume_after_reload();
     if let Some(host) = host() {
-        let settings = host.cheats.lock().map(|value| *value).unwrap_or_default();
-        game::sync_hook_settings(settings);
+        let settings = host
+            .cheats
+            .lock()
+            .map(|value| value.clone())
+            .unwrap_or_default();
+        game::sync_hook_settings(&settings);
     }
 }
 
@@ -427,8 +433,12 @@ fn on_update_inner() {
     let Ok(mut runtime) = host.runtime.try_lock() else {
         return;
     };
-    let settings = host.cheats.lock().map(|guard| *guard).unwrap_or_default();
-    game::sync_hook_settings(settings);
+    let settings = host
+        .cheats
+        .lock()
+        .map(|guard| guard.clone())
+        .unwrap_or_default();
+    game::sync_hook_settings(&settings);
     let mut pending_actions = host
         .actions
         .lock()
@@ -439,7 +449,7 @@ fn on_update_inner() {
     let active_work = settings.any_enabled()
         || runtime.terrain.has_tiles()
         || pending_actions.any_pending()
-        || runtime.state.needs_sync(settings)
+        || runtime.state.needs_sync(&settings)
         || game::is_blocking_game_keyboard()
         || game::is_waypoint_beacon_active()
         || game::is_aim_preview_active()
@@ -472,7 +482,7 @@ fn on_update_inner() {
     let pack_action = pending_actions.pack_action.clone();
     let sample = {
         let _perf = debug::perf::scope("game.sample");
-        runtime.sample(host.api, settings, pending_actions)
+        runtime.sample(host.api, &settings, pending_actions)
     };
     let sound_player = runtime.sound.update(
         host.api,
@@ -513,6 +523,7 @@ fn on_update_inner() {
             sampled_at: Some(now),
             game_hdr_enabled: runtime.game_hdr.enabled,
             snapshot: sample,
+            body_shape_bones: runtime.state.body_shapes.catalog(),
             mesh_parts: runtime.state.mesh_parts.view(),
             partner_mesh_parts: runtime.state.partner_mesh_parts.view(),
             player_outfit: runtime.state.player_outfit.view(),
@@ -542,11 +553,11 @@ fn reapply_motion_player_hook() {
         return;
     };
     let runtime = &mut *runtime;
-    if !runtime.state.motion_player.has_active_overrides() {
-        return;
-    }
     if let Some(Some(game)) = runtime.game.get() {
-        game.reapply_motion_player_late(host.api, &mut runtime.state);
+        if runtime.state.motion_player.has_active_overrides() {
+            game.reapply_motion_player_late(host.api, &mut runtime.state);
+        }
+        game.reapply_body_shapes_late(host.api, &mut runtime.state);
     }
 }
 
@@ -560,7 +571,11 @@ extern "C" fn on_pre_begin_rendering() {
 
 fn reapply_player_lights_hook() {
     let Some(host) = host() else { return };
-    let settings = host.cheats.lock().map(|guard| *guard).unwrap_or_default();
+    let settings = host
+        .cheats
+        .lock()
+        .map(|guard| guard.clone())
+        .unwrap_or_default();
     if !settings.lighting_overrides_active() {
         return;
     }
@@ -569,13 +584,17 @@ fn reapply_player_lights_hook() {
     };
     let runtime = &mut *runtime;
     if let Some(Some(game)) = runtime.game.get() {
-        game.reapply_player_lights_late(host.api, &mut runtime.state, settings);
+        game.reapply_player_lights_late(host.api, &mut runtime.state, &settings);
     }
 }
 
 fn apply_free_cam_hook(step_input: bool) {
     let Some(host) = host() else { return };
-    let settings = host.cheats.lock().map(|guard| *guard).unwrap_or_default();
+    let settings = host
+        .cheats
+        .lock()
+        .map(|guard| guard.clone())
+        .unwrap_or_default();
     if !settings.free_cam {
         return;
     }
@@ -585,7 +604,7 @@ fn apply_free_cam_hook(step_input: bool) {
     let runtime = &mut *runtime;
     if let Some(Some(game)) = runtime.game.get()
         && let Some(pos) =
-            game.apply_free_cam_late(host.api, &mut runtime.state, settings, step_input)
+            game.apply_free_cam_late(host.api, &mut runtime.state, &settings, step_input)
         && let Ok(mut snapshot) = host.snapshot.try_lock()
     {
         snapshot.snapshot.free_cam_pos = Some(pos);
@@ -604,7 +623,11 @@ fn on_present_inner() {
         .lock()
         .map(|value| value.clone())
         .unwrap_or_default();
-    let current_cheats = host.cheats.lock().map(|value| *value).unwrap_or_default();
+    let current_cheats = host
+        .cheats
+        .lock()
+        .map(|value| value.clone())
+        .unwrap_or_default();
     let host_drawing_ui = host.api.is_drawing_ui();
 
     let Ok(mut overlay) = host.overlay.lock() else {
@@ -614,6 +637,7 @@ fn on_present_inner() {
         host.api,
         frame.game_hdr_enabled,
         frame.snapshot,
+        &frame.body_shape_bones,
         &frame.mesh_parts,
         &frame.partner_mesh_parts,
         frame.player_outfit.as_ref(),
@@ -639,8 +663,8 @@ fn on_present_inner() {
     if let Some(updated_cheats) = outcome.updated_cheats
         && let Ok(mut cheats) = host.cheats.lock()
     {
+        game::sync_hook_settings(&updated_cheats);
         *cheats = updated_cheats;
-        game::sync_hook_settings(updated_cheats);
     }
     if outcome.actions.any_pending()
         && let Ok(mut actions) = host.actions.lock()
@@ -689,7 +713,7 @@ fn on_message_inner(hwnd: *mut c_void, msg: u32, wparam: u64, lparam: i64) -> bo
 }
 
 impl Runtime {
-    fn sample(&mut self, api: Api, settings: CheatSettings, actions: ActionRequests) -> Snapshot {
+    fn sample(&mut self, api: Api, settings: &CheatSettings, actions: ActionRequests) -> Snapshot {
         self.state.pack_actors = Default::default();
         if !api.game_thread_ready() {
             self.state.mesh_parts.clear();

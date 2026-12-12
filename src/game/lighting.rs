@@ -628,7 +628,7 @@ impl Game {
         api: Api,
         state: &mut GameState,
         player: Option<Object>,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
     ) {
@@ -675,7 +675,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
     ) {
         if !api.game_thread_ready() {
             return;
@@ -708,7 +708,7 @@ impl Game {
         &self,
         api: Api,
         state: &mut GameState,
-        settings: CheatSettings,
+        settings: &CheatSettings,
     ) {
         let want_exposure = settings.manual_exposure;
         let want_contrast = (settings.tone_contrast - DEFAULT_TONE_CONTRAST).abs() > 0.01;
@@ -854,7 +854,7 @@ impl Game {
         state: &mut GameState,
         current_scene: Option<Object>,
         player: Option<Object>,
-        settings: CheatSettings,
+        settings: &CheatSettings,
     ) -> Vec<usize> {
         let mut flashlight_lights: Vec<Object> = Vec::new();
         let mut backlight_lights: Vec<Object> = Vec::new();
@@ -1276,7 +1276,7 @@ impl Game {
         api: Api,
         state: &mut GameState,
         scene: Object,
-        settings: CheatSettings,
+        settings: &CheatSettings,
         flashlight_addrs: &[usize],
     ) {
         let sun_active = settings.sun_overrides_active();
