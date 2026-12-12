@@ -14,6 +14,15 @@ use super::hooks::{
 use super::world::ConvenienceTargets;
 use super::*;
 
+const HOLD: i32 = 6;
+const HOLD_IRON_SIGHT: i32 = 7;
+
+#[derive(Clone, Copy)]
+struct LaserSight {
+    ray: [[f32; 3]; 2],
+    start: [f32; 3],
+}
+
 pub(super) struct CameraTargets {
     pub(super) fov_hooked: bool,
     pub(super) aim_state_hooked: bool,
@@ -27,6 +36,7 @@ pub(super) struct CameraTargets {
     scope_controller: Option<Method>,
     scope_camera: Option<Field>,
     scope_enabled: [Option<Method>; 3],
+    check_iron_sight: Option<Method>,
     joint_position: Option<Method>,
     joint_rotation: Option<Method>,
     pub(super) get_camera_joint: Option<Method>,
@@ -81,6 +91,14 @@ impl CameraTargets {
                 api.method(PLAYER_EQUIPMENT, name, c"System.Boolean", 0)
                     .ok()
             }),
+            check_iron_sight: api
+                .method(
+                    PLAYER_HEAD_UPDATER,
+                    c"checkEquipmentIronSight",
+                    c"System.Boolean",
+                    0,
+                )
+                .ok(),
             joint_position: api.method(VIA_JOINT, c"get_Position", c"via.vec3", 0).ok(),
             joint_rotation: api
                 .method(VIA_JOINT, c"get_Rotation", c"via.Quaternion", 0)
@@ -324,28 +342,34 @@ impl Game {
                 .camera
                 .get_is_scope_camera
                 .and_then(|m| api.boolean(m, ctrl));
-            if player_cam.unwrap_or(true) && !scope_cam.unwrap_or(false) {
-                // PlayerHeadUpdater.IsHold can stay false during scoped rifle aim.
-                // Read the camera's actual Hold state after the override instead.
-                let laser = settings.laser_beam
-                    && self.capabilities.laser_beam
-                    && !settings.free_cam
-                    && !settings.hide_ui
-                    && !snapshot.game_cursor_active;
-                if laser {
-                    let camera = &self.camera;
-                    let holding = camera
-                        .get_busy_camera_controller
-                        .and_then(|m| api.object(m, ctrl))
-                        .and_then(|busy| api.object(camera.current_state_param?, busy))
-                        .and_then(|param| api.integer(camera.camera_state?, param))
-                        == Some(6);
-                    if holding {
-                        snapshot.laser_beam = head.and_then(|h| {
-                            self.sample_laser_beam(api, h, settings.laser_mode, snapshot)
-                        });
-                    }
+            let shoulder_camera = player_cam.unwrap_or(true) && !scope_cam.unwrap_or(false);
+            let laser = settings.laser_beam
+                && self.capabilities.laser_beam
+                && !settings.free_cam
+                && !settings.hide_ui
+                && !snapshot.game_cursor_active;
+            if laser {
+                // IsHold can stay false during rifle aim. Read the actual camera state.
+                let camera = &self.camera;
+                let camera_state = camera
+                    .get_busy_camera_controller
+                    .and_then(|m| api.object(m, ctrl))
+                    .and_then(|busy| api.object(camera.current_state_param?, busy))
+                    .and_then(|param| api.integer(camera.camera_state?, param));
+                let native_iron_sight = camera_state == Some(HOLD_IRON_SIGHT);
+                if native_iron_sight || (shoulder_camera && camera_state == Some(HOLD)) {
+                    snapshot.laser_beam = head.and_then(|h| {
+                        self.sample_laser_beam(
+                            api,
+                            h,
+                            settings.laser_mode,
+                            native_iron_sight,
+                            snapshot,
+                        )
+                    });
                 }
+            }
+            if shoulder_camera {
                 self.apply_camera_distance_offset(api, state, ctrl, settings, is_aiming);
             }
         }
@@ -362,17 +386,7 @@ impl Game {
         );
     }
 
-    fn scope_view(&self, api: Api, equipment: Object, arms: Object) -> Option<[[f32; 3]; 2]> {
-        // A camera object can still exist when the scope is detached.
-        if !self
-            .camera
-            .scope_enabled
-            .iter()
-            .flatten()
-            .any(|&m| api.boolean(m, equipment) == Some(true))
-        {
-            return None;
-        }
+    fn weapon_sight_view(&self, api: Api, arms: Object) -> Option<LaserSight> {
         let controller = api.object(self.camera.scope_controller?, arms)?;
         let camera = api.object_field(self.camera.scope_camera?, controller)?;
         let go = api.object(self.visibility_stealth.component_get_game_object?, camera)?;
@@ -381,7 +395,11 @@ impl Game {
         let rot = api.vec3(self.camera.transform_get_rotation?, tf)?;
         // via.Camera looks along local -Z, while the model joint faces +Z.
         let dir = laser_direction([rot.x, rot.y, rot.z, rot.w])?.map(|x| -x);
-        Some([[pos.x, pos.y, pos.z], dir])
+        let start = [pos.x, pos.y, pos.z];
+        Some(LaserSight {
+            ray: [start, dir],
+            start,
+        })
     }
 
     fn sample_laser_beam(
@@ -389,13 +407,56 @@ impl Game {
         api: Api,
         head: Object,
         mode: LaserMode,
+        native_iron_sight: bool,
         snapshot: &mut Snapshot,
     ) -> Option<LaserBeam> {
         let equipment = api.object(self.equipment, head)?;
         let arms = api.object(self.weapon_feel.equip_weapon?, equipment)?;
-        let scope = match mode {
+        let rifle = self
+            .equip_weapon_id
+            .and_then(|method| api.integer(method, equipment))
+            .is_some_and(hooks::is_rifle);
+        if native_iron_sight && !rifle {
+            return None;
+        }
+        let sight = match mode {
             LaserMode::Muzzle => None,
-            LaserMode::Scope | LaserMode::PureScope => self.scope_view(api, equipment, arms),
+            _ if native_iron_sight => {
+                let start = snapshot.camera_pos?;
+                Some(LaserSight {
+                    ray: [start, snapshot.camera_forward?],
+                    start,
+                })
+            }
+            _ => {
+                let optical = self
+                    .camera
+                    .scope_enabled
+                    .iter()
+                    .flatten()
+                    .any(|&m| api.boolean(m, equipment) == Some(true));
+                if optical {
+                    self.weapon_sight_view(api, arms)
+                } else if rifle
+                    && self
+                        .camera
+                        .check_iron_sight
+                        .and_then(|method| api.boolean(method, head))
+                        == Some(true)
+                {
+                    // Unscoped shoulder aim follows the main camera's sightline.
+                    let origin = snapshot.camera_pos?;
+                    let start = self
+                        .weapon_sight_view(api, arms)
+                        .map_or(origin, |sight| sight.start);
+                    Some(LaserSight {
+                        ray: [origin, snapshot.camera_forward?],
+                        start,
+                    })
+                } else {
+                    None
+                }
+            }
         };
         let muzzle = || {
             let joint = api.object(self.camera.muzzle_joint?, arms)?;
@@ -408,7 +469,7 @@ impl Game {
             snapshot.view_proj = self.read_camera_view_proj(api);
         }
         snapshot.view_proj?;
-        trace_laser(mode, muzzle, scope, |origin, direction, distance| {
+        trace_laser(mode, muzzle, sight, |origin, direction, distance| {
             self.cast_ray_world(api, origin, direction, distance)
         })
     }
@@ -788,14 +849,14 @@ pub(super) use crate::math::{quat_from_yxz, quat_rotate_vec3};
 fn trace_laser(
     mode: LaserMode,
     muzzle: impl FnOnce() -> Option<[[f32; 3]; 2]>,
-    scope: Option<[[f32; 3]; 2]>,
+    sight: Option<LaserSight>,
     mut cast: impl FnMut([f32; 3], [f32; 3], f32) -> AimRaycast,
 ) -> Option<LaserBeam> {
     use glam::Vec3;
-    let (start, [origin, dir]) = match (mode, scope) {
-        (LaserMode::PureScope, Some(view)) => (view[0], view),
+    let (start, [origin, dir]) = match (mode, sight) {
+        (LaserMode::PureScope, Some(sight)) => (sight.start, sight.ray),
         (LaserMode::PureScope, None) => return None,
-        (LaserMode::Scope, Some(view)) => (muzzle()?[0], view),
+        (LaserMode::Scope, Some(sight)) => (muzzle()?[0], sight.ray),
         _ => {
             let view = muzzle()?;
             (view[0], view)
@@ -805,8 +866,8 @@ fn trace_laser(
     let far = std::array::from_fn(|i| origin[i] + dir[i] * 120.0);
     let mut end = ray.destination(Some(far))?;
     let mut hit = matches!(ray, AimRaycast::Hit(_));
-    if mode == LaserMode::Scope && scope.is_some() {
-        // Clip the visible segment separately when the lens can see past cover.
+    if start != origin {
+        // Clip the visible segment separately when the aiming camera can see past cover.
         let delta = Vec3::from_array(end) - Vec3::from_array(start);
         if delta.dot(Vec3::from_array(dir)) <= 0.0 || delta.length() <= 0.05 {
             return None;
@@ -846,7 +907,10 @@ fn pure_scope_uses_only_the_lens_and_hides_without_it() {
         assert_eq!(axis, dir);
         AimRaycast::Hit(target)
     };
-    let view = Some([lens, dir]);
+    let view = Some(LaserSight {
+        ray: [lens, dir],
+        start: lens,
+    });
     let beam = trace_laser(LaserMode::PureScope, muzzle, view, &mut cast).unwrap();
     assert_eq!(beam.start, lens);
     assert_eq!(beam.end, target);
@@ -873,11 +937,49 @@ fn laser_scope_uses_lens_endpoint_and_clips_nearer_cover() {
             assert!((axis[1] * dist - 1.0).abs() < 1e-5);
             obstacle.map_or(AimRaycast::Miss, AimRaycast::Hit)
         };
-        let beam = trace_laser(LaserMode::Scope, muzzle, Some([lens, dir]), cast).unwrap();
+        let sight = LaserSight {
+            ray: [lens, dir],
+            start: lens,
+        };
+        let beam = trace_laser(LaserMode::Scope, muzzle, Some(sight), cast).unwrap();
         assert_eq!(beam.start, start);
         assert_eq!(beam.end, obstacle.unwrap_or(target));
         assert!(beam.hit);
     }
+}
+
+#[test]
+fn pure_scope_unscoped_shoulder_aim_traces_from_camera_and_draws_from_sight() {
+    let camera = [0.0, 1.0, 0.0];
+    let sight_start = [1.0, 0.0, 1.0];
+    let forward = [0.0, 0.0, 1.0];
+    let wall = [0.0, 1.0, 9.0];
+    let sight = LaserSight {
+        ray: [camera, forward],
+        start: sight_start,
+    };
+    let muzzle = || panic!("Pure Scope must not read the muzzle");
+
+    let beam = trace_laser(
+        LaserMode::PureScope,
+        muzzle,
+        Some(sight),
+        |origin, dir, distance| {
+            if origin == camera {
+                assert_eq!(dir, forward);
+                AimRaycast::Hit(wall)
+            } else {
+                assert_eq!(origin, sight_start);
+                let end = std::array::from_fn::<_, 3, _>(|i| origin[i] + dir[i] * distance);
+                assert!(glam::Vec3::from_array(end).distance(glam::Vec3::from_array(wall)) < 1e-5);
+                AimRaycast::Miss
+            }
+        },
+    )
+    .unwrap();
+    assert_eq!(beam.start, sight_start);
+    assert_eq!(beam.end, wall);
+    assert!(beam.hit);
 }
 
 #[test]

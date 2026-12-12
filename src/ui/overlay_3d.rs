@@ -19,12 +19,9 @@ pub(super) fn draw_laser_beam(
 ) {
     let rect = ctx.content_rect();
     let project = |p| world_to_screen(p, vp, rect.width(), rect.height(), 1.0);
-    let (Some(start), Some(end)) = (project(beam.start), project(beam.end)) else {
+    let Some(end) = project(beam.end) else {
         return;
     };
-    if !rect.contains(start) {
-        return;
-    }
     let color = if rainbow {
         const CYCLE_SECONDS: f64 = 4.0;
         let hue = ctx.input(|input| (input.time / CYCLE_SECONDS).rem_euclid(1.0) as f32);
@@ -34,8 +31,11 @@ pub(super) fn draw_laser_beam(
     };
     let tint = |alpha| Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha);
     let painter = ctx.layer_painter(LayerId::background());
-    for (width, alpha) in [(7.0, 22), (3.5, 60), (1.2, 215)] {
-        painter.line_segment([start, end], Stroke::new(width, tint(alpha)));
+    // In first-person iron sights, the visible camera can be the beam origin.
+    if let Some(start) = project(beam.start) {
+        for (width, alpha) in [(7.0, 22), (3.5, 60), (1.2, 215)] {
+            painter.line_segment([start, end], Stroke::new(width, tint(alpha)));
+        }
     }
     if beam.hit {
         for (radius, alpha) in [(8.0, 32), (5.0, 75), (3.0, 240)] {
@@ -94,6 +94,37 @@ fn laser_beam_and_hit_dot_share_fixed_and_cycling_colors() {
     assert_eq!(render(4.0 + 4.0 / 3.0, true), colors_for([0, 255, 0]));
     assert_eq!(render(8.0, true), colors_for([255, 0, 0]));
     assert_eq!(render(8.1, false), colors_for(rgb));
+}
+
+#[test]
+fn laser_hit_dot_is_visible_when_the_origin_is_at_the_camera() {
+    let ctx = Context::default();
+    // Set clip W to world Z, so the eye cannot be projected but the hit can.
+    let vp = [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0,
+    ];
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))),
+        ..Default::default()
+    };
+    let beam = crate::game::LaserBeam {
+        start: [0.0; 3],
+        end: [0.0, 0.0, 10.0],
+        hit: true,
+    };
+    let mut output = ctx.run_ui(input, |ui| {
+        draw_laser_beam(ui.ctx(), beam, &vp, [255, 24, 16], false);
+    });
+    output.textures_delta.clear();
+    assert!(output.shapes.iter().any(|shape| {
+        matches!(&shape.shape, egui::Shape::Circle(dot) if dot.center == Pos2::new(400.0, 300.0))
+    }));
+    assert!(
+        output
+            .shapes
+            .iter()
+            .all(|shape| !matches!(shape.shape, egui::Shape::LineSegment { .. }))
+    );
 }
 
 pub(super) fn draw_center_marker(ctx: &Context, style: crate::config::CenterMarker) {

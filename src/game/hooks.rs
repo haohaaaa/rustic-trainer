@@ -1661,7 +1661,7 @@ pub(super) unsafe extern "C" fn post_block_gui_or_command_input(
     }
 }
 
-fn is_rifle(weapon: i32) -> bool {
+pub(super) fn is_rifle(weapon: i32) -> bool {
     // WeaponID (not inventory ItemID): SR M1903, Stingray, CQBR.
     matches!(weapon, 4400..=4402)
 }
