@@ -224,6 +224,7 @@ pub(crate) struct Snapshot {
     pub enemy_spawn_catalog: game::EnemySpawnCatalog,
     pub view_proj: Option<[f32; 16]>,
     pub game_cursor_active: bool,
+    pub laser_beam: Option<game::LaserBeam>,
     pub active_enemy_count: usize,
     pub esp_enemies: [EnemyEspEntry; MAX_ESP_ENEMIES],
     pub esp_enemy_count: usize,

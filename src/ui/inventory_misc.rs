@@ -65,6 +65,18 @@ pub(super) fn draw_settings_tab(ui: &mut Ui, state: &mut UiState<'_>) {
     Settings.card(ui, "DISPLAY", |ui| {
         let palette = Palette::for_ui(ui);
         ui.horizontal_wrapped(|ui| {
+            use crate::config::CenterMarker;
+            ui.label(i18n::t(ui, "Screen center marker"));
+            for (style, label) in [
+                (CenterMarker::Off, "Marker off"),
+                (CenterMarker::Cross, "Thin cross"),
+                (CenterMarker::Dot, "Center dot"),
+                (CenterMarker::Ring, "Hollow circle"),
+            ] {
+                ui.selectable_value(&mut state.display.center_marker, style, i18n::t(ui, label));
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
             ui.label(i18n::t(ui, "Theme"));
             ui.selectable_value(
                 &mut state.display.theme,

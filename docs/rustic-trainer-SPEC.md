@@ -50,6 +50,8 @@ Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12
 
 ## 界面、热键和图表
 
+- **Settings → Display → Screen center marker（屏幕中心标记）** 默认关闭，可选细十字、圆点或空心圆。开启后固定显示在屏幕中央，隐藏 Trainer 窗口后仍显示，与武器、瞄准状态和激光束独立，不表示命中位置。用 **Save config** 保存选择，**Reset UI** 恢复关闭。旧版步枪准星设置不会开启该标记。
+
 - 功能卡片按内容区可用宽度和字号自动排成一至三列。单列保留分类顺序，多列将卡片依次放入当前最短的一列。搜索结果沿用同一布局规则。卡片内的控件随列宽换行，滑条和数值框完整显示，功能卡片区仅沿纵向滚动。Stats、Settings、Packs 和 Debug 的独立面板使用全宽。
 - Trainer 默认使用 **Light** 主题。标题区域或 **Settings → Display → Theme** 可即时切换 **Light / Dark**。用 **Save config** 保存主题选择，**Reset UI** 会恢复默认主题。
 - **多语言与自适应标签栏**：界面以英文原文（`en`）为默认兜底，其余语言（随包提供 `简体中文`、`繁體中文`、`日本語`、`한국어`、`Español`、`Français`、`Deutsch`、`Italiano`、`Português`、`Polski`、`Русский`、`Tiếng Việt` 等 12 份从左到右语言文件）统一存放在 `<data_dir>/locales/*.json` 并由运行时动态扫描加载；首次未保存配置时按 Windows `GetUserDefaultUILanguage()` 自动选择；顶栏和 **Settings → DISPLAY → Language** 可即时切换，设置页提供 **Rescan languages** 刷新。翻译与搜索关键词按 `locale.schema.json`（`meta` / `strings` / `search` / `prompts`）组织；点击语言选择末项 **Copy AI translation prompt** 才按需向 `<data_dir>/locales/` 导出 `_template.json` 与 `locale.schema.json` 并复制单句翻译提示词。`SystemSegoe` 预设自动回退繁中、日文与韩文系统字体。首次打开窗口的默认宽度按当前语言标签栏总宽自动计算；窗口拉宽时标签均分多余宽度，拖窄时自动换行。

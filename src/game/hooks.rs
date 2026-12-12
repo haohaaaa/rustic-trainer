@@ -17,6 +17,7 @@ pub(super) static LOGGED_AMMO_STAGE: AtomicU8 = AtomicU8::new(0);
 
 pub(super) static HOOK_NO_RECOIL: AtomicBool = AtomicBool::new(false);
 pub(super) static HOOK_FULL_AUTO: AtomicBool = AtomicBool::new(false);
+pub(super) static RIFLE_AIM_WEAPON: AtomicI32 = AtomicI32::new(0);
 pub(super) static HOOK_AUTO_SAVE_PRO: AtomicBool = AtomicBool::new(false);
 pub(super) static HOOK_STEALTH: AtomicBool = AtomicBool::new(false);
 pub(super) static HOOK_PARTNER_IGNORE: AtomicBool = AtomicBool::new(false);
@@ -753,6 +754,9 @@ pub(super) unsafe extern "C" fn post_player_body_late_update(
 }
 
 pub fn sync_hook_settings(settings: CheatSettings) {
+    if !settings.third_person_rifle_aim {
+        RIFLE_AIM_WEAPON.store(0, Ordering::Relaxed);
+    }
     HOOK_NO_RECOIL.store(settings.no_recoil, Ordering::Relaxed);
     HOOK_FULL_AUTO.store(settings.full_auto, Ordering::Relaxed);
     HOOK_AUTO_SAVE_PRO.store(settings.auto_save_on_pro, Ordering::Relaxed);
@@ -1654,6 +1658,32 @@ pub(super) unsafe extern "C" fn post_block_gui_or_command_input(
         unsafe {
             *ret_val = ptr::null_mut();
         }
+    }
+}
+
+fn is_rifle(weapon: i32) -> bool {
+    // WeaponID (not inventory ItemID): SR M1903, Stingray, CQBR.
+    matches!(weapon, 4400..=4402)
+}
+
+pub(super) fn use_shoulder_aim(weapon: i32, state: u32) -> bool {
+    // PlayerCameraState: HoldIronSight through ViaScope, excluding RifleChangeWeapon (12).
+    is_rifle(weapon) && matches!(state, 7..=11)
+}
+
+pub(super) unsafe extern "C" fn post_player_camera_state(
+    ret_val: *mut *mut c_void,
+    _ret_ty: TypeDefinitionHandle,
+    _ret_addr: u64,
+) {
+    let weapon = RIFLE_AIM_WEAPON.load(Ordering::Relaxed);
+    if weapon == 0 || ret_val.is_null() {
+        return;
+    }
+    let state = unsafe { *ret_val } as usize as u32;
+    if use_shoulder_aim(weapon, state) {
+        const HOLD: usize = 6;
+        unsafe { *ret_val = ptr::without_provenance_mut(HOLD) };
     }
 }
 

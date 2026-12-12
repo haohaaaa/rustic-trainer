@@ -598,6 +598,32 @@ pub(super) fn draw_camera_card(
 ) {
     let caps = snapshot.capabilities;
     World.card(ui, "CAMERA (FOV, OFFSET & FREE CAM)", |ui| {
+        ui.add_enabled_ui(interactive && caps.laser_beam, |ui| {
+            ui.checkbox(&mut state.cheats.laser_beam, hl(ui, "Laser beam"));
+            if state.cheats.laser_beam {
+                use crate::config::LaserMode;
+                ui.horizontal_wrapped(|ui| {
+                    let mode = &mut state.cheats.laser_mode;
+                    ui.label(hl(ui, "Laser mode"));
+                    ui.selectable_value(mode, LaserMode::Muzzle, hl(ui, "Muzzle"));
+                    ui.selectable_value(mode, LaserMode::Scope, hl(ui, "Scope (experimental)"));
+                    ui.selectable_value(mode, LaserMode::PureScope, hl(ui, "Pure Scope"));
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(hl(ui, "Laser color"));
+                    ui.add_enabled_ui(!state.cheats.laser_rainbow, |ui| {
+                        ui.color_edit_button_srgb(&mut state.cheats.laser_color);
+                    });
+                    ui.checkbox(&mut state.cheats.laser_rainbow, hl(ui, "Rainbow cycle"));
+                });
+            }
+        });
+        ui.add_enabled_ui(interactive && caps.third_person_rifle_aim, |ui| {
+            ui.checkbox(
+                &mut state.cheats.third_person_rifle_aim,
+                hl(ui, "Third-person rifle aim"),
+            );
+        });
         // 1. FOV multiplier & offset
         ui.add_enabled_ui(interactive && caps.camera_fov, |ui| {
             ui.horizontal_wrapped(|ui| {

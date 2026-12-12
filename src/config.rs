@@ -353,6 +353,7 @@ pub enum FlashlightMode {
 #[serde(default)]
 pub struct DisplaySettings {
     pub theme: UiTheme,
+    pub center_marker: CenterMarker,
     #[serde(default = "default_language_code")]
     pub language: String,
     pub scale: f32,
@@ -398,6 +399,7 @@ impl Default for DisplaySettings {
     fn default() -> Self {
         Self {
             theme: UiTheme::default(),
+            center_marker: CenterMarker::Off,
             language: default_language_code(),
             scale: DEFAULT_SCALE,
             font_size: DEFAULT_FONT_SIZE,
@@ -507,6 +509,7 @@ impl DisplaySettings {
         let language = normalize_language_code(&self.language);
         Self {
             theme: self.theme,
+            center_marker: self.center_marker,
             language,
             scale: sanitize_f32(self.scale, DEFAULT_SCALE, MIN_SCALE, MAX_SCALE),
             font_size: sanitize_f32(
@@ -676,6 +679,25 @@ impl ActionVoicePreset {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CenterMarker {
+    #[default]
+    Off,
+    Cross,
+    Dot,
+    Ring,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LaserMode {
+    #[default]
+    Muzzle,
+    Scope,
+    PureScope,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CheatSettings {
@@ -741,6 +763,11 @@ pub struct CheatSettings {
     pub aim_camera_distance_offset: f32,
     pub aim_camera_offset: [f32; 3],
     pub camera_always_same: bool,
+    pub third_person_rifle_aim: bool,
+    pub laser_beam: bool,
+    pub laser_mode: LaserMode,
+    pub laser_color: [u8; 3],
+    pub laser_rainbow: bool,
     pub player_scale: f32,
     pub partner_scale: f32,
     pub partner_speed: f32,
@@ -899,6 +926,11 @@ impl Default for CheatSettings {
             aim_camera_distance_offset: DEFAULT_CAMERA_DISTANCE_OFFSET,
             aim_camera_offset: [0.0, 0.0, 0.0],
             camera_always_same: false,
+            third_person_rifle_aim: false,
+            laser_beam: false,
+            laser_mode: LaserMode::default(),
+            laser_color: [255, 24, 16],
+            laser_rainbow: false,
             player_scale: DEFAULT_CHAR_SCALE,
             partner_scale: DEFAULT_CHAR_SCALE,
             partner_speed: DEFAULT_SPEED,
@@ -1248,6 +1280,8 @@ impl CheatSettings {
             || (self.aim_camera_distance_offset - DEFAULT_CAMERA_DISTANCE_OFFSET).abs() > 0.001
             || self.aim_camera_offset.iter().any(|v| v.abs() > 0.001)
             || self.camera_always_same
+            || self.third_person_rifle_aim
+            || self.laser_beam
     }
 
     pub fn enemy_modifiers_active(self) -> bool {
@@ -1589,10 +1623,26 @@ mod tests {
     }
 
     #[test]
+    fn old_rifle_settings_do_not_enable_the_center_marker() {
+        let config: TrainerConfig = serde_json::from_str(
+            r#"{"display":{},"cheats":{"third_person_rifle_aim":true,"rifle_reticle":"ring"}}"#,
+        )
+        .unwrap();
+        assert!(config.cheats.third_person_rifle_aim);
+        assert_eq!(config.cheats.laser_mode, super::LaserMode::Muzzle);
+        assert_eq!(config.cheats.laser_color, [255, 24, 16]);
+        assert!(!config.cheats.laser_rainbow);
+        assert_eq!(config.display.center_marker, super::CenterMarker::Off);
+        let saved = serde_json::to_string(&config).unwrap();
+        assert!(!saved.contains("rifle_reticle"));
+    }
+
+    #[test]
     fn json_config_round_trip_and_clamping() {
         let cfg = TrainerConfig {
             display: DisplaySettings {
                 theme: super::UiTheme::Dark,
+                center_marker: super::CenterMarker::Ring,
                 language: "en".to_owned(),
                 scale: 1.5,
                 font_size: 18.0,
@@ -1693,6 +1743,11 @@ mod tests {
                 aim_camera_distance_offset: 0.3,
                 aim_camera_offset: [0.1, 0.05, -0.2],
                 camera_always_same: false,
+                third_person_rifle_aim: true,
+                laser_beam: true,
+                laser_mode: super::LaserMode::PureScope,
+                laser_color: [32, 192, 255],
+                laser_rainbow: true,
                 player_scale: 1.2,
                 partner_scale: 0.9,
                 partner_speed: 1.5,

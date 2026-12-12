@@ -681,7 +681,13 @@ impl Overlay {
         let show_terrain_overlay =
             next_cheats.terrain_support_visualize && !terrain_slabs.is_empty();
         let show_mini_hud = self.display.any_mini_hud_enabled();
+        let laser = snapshot
+            .laser_beam
+            .filter(|_| next_cheats.laser_beam && !next_cheats.free_cam && !next_cheats.hide_ui);
+        let show_marker = self.display.center_marker != crate::config::CenterMarker::Off;
         if !window_visible
+            && laser.is_none()
+            && !show_marker
             && !show_beacon
             && !show_aim_preview
             && !show_axes
@@ -890,6 +896,18 @@ impl Overlay {
         });
         let mut full_output = self.ctx.run_ui(raw_input, |ui| {
             let ctx = ui.ctx().clone();
+            if let (Some(beam), Some(vp)) = (laser, snapshot.view_proj) {
+                overlay_3d::draw_laser_beam(
+                    &ctx,
+                    beam,
+                    &vp,
+                    next_cheats.laser_color,
+                    next_cheats.laser_rainbow,
+                );
+            }
+            if show_marker {
+                overlay_3d::draw_center_marker(&ctx, display.center_marker);
+            }
             let mut highlighted_axis: Option<usize> = None;
             let mut partner_highlighted_axis: Option<usize> = None;
             if show_waypoint_ring && let Some(view_proj) = snapshot.view_proj {
@@ -2116,7 +2134,7 @@ fn draw_contents(
         tab,
         CategoryTab::World,
         query,
-        "world camera fov field of view multiplier offset distance shoulder aiming always same free cam freecam fly photo mode",
+        "world camera fov field of view multiplier offset distance shoulder aiming always same third person rifle aim scope laser beam color rainbow sight free cam freecam fly photo mode",
         "camera",
     );
     let show_lighting = feature_visible_loc(
@@ -3472,6 +3490,8 @@ mod tests {
                 kill_count: true,
                 difficulty: true,
                 camera_fov: true,
+                third_person_rifle_aim: true,
+                laser_beam: true,
                 camera_offset: true,
                 free_cam: true,
                 lighting_tonemap: true,

@@ -10,6 +10,144 @@ use crate::game::{
 };
 use crate::items::ITEM_CATALOG;
 
+pub(super) fn draw_laser_beam(
+    ctx: &Context,
+    beam: crate::game::LaserBeam,
+    vp: &[f32; 16],
+    [r, g, b]: [u8; 3],
+    rainbow: bool,
+) {
+    let rect = ctx.content_rect();
+    let project = |p| world_to_screen(p, vp, rect.width(), rect.height(), 1.0);
+    let (Some(start), Some(end)) = (project(beam.start), project(beam.end)) else {
+        return;
+    };
+    if !rect.contains(start) {
+        return;
+    }
+    let color = if rainbow {
+        const CYCLE_SECONDS: f64 = 4.0;
+        let hue = ctx.input(|input| (input.time / CYCLE_SECONDS).rem_euclid(1.0) as f32);
+        Color32::from(egui::ecolor::Hsva::new(hue, 1.0, 1.0, 1.0))
+    } else {
+        Color32::from_rgb(r, g, b)
+    };
+    let tint = |alpha| Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha);
+    let painter = ctx.layer_painter(LayerId::background());
+    for (width, alpha) in [(7.0, 22), (3.5, 60), (1.2, 215)] {
+        painter.line_segment([start, end], Stroke::new(width, tint(alpha)));
+    }
+    if beam.hit {
+        for (radius, alpha) in [(8.0, 32), (5.0, 75), (3.0, 240)] {
+            painter.circle_filled(end, radius, tint(alpha));
+        }
+        painter.circle_filled(end, 1.4, super::lerp_color(color, Color32::WHITE, 0.85));
+    }
+}
+
+#[test]
+fn laser_beam_and_hit_dot_share_fixed_and_cycling_colors() {
+    let ctx = Context::default();
+    let vp = [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ];
+    let beam = crate::game::LaserBeam {
+        start: [0.0, 0.0, 0.0],
+        end: [0.5, 0.0, 0.0],
+        hit: true,
+    };
+    let rgb = [32, 192, 255];
+    let render = |time, rainbow| {
+        let input = egui::RawInput {
+            time: Some(time),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            draw_laser_beam(ui.ctx(), beam, &vp, rgb, rainbow);
+        });
+        output.textures_delta.clear();
+        output
+            .shapes
+            .into_iter()
+            .filter_map(|shape| match shape.shape {
+                egui::Shape::LineSegment { stroke, .. } if stroke.width == 1.2 => {
+                    Some(stroke.color)
+                }
+                egui::Shape::Circle(dot) if dot.radius == 3.0 => Some(dot.fill),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let colors_for = |[r, g, b]: [u8; 3]| {
+        [215, 240].map(|alpha| Color32::from_rgba_unmultiplied(r, g, b, alpha))
+    };
+    assert_eq!(render(0.0, false), colors_for(rgb));
+    assert_eq!(render(4.0, true), colors_for([255, 0, 0]));
+    let orange = render(4.0 + 1.0 / 3.0, true);
+    assert_eq!(orange.len(), 2);
+    assert!(
+        orange
+            .iter()
+            .all(|color| color.r() > color.g() && color.g() > 0 && color.b() == 0)
+    );
+    assert_eq!(render(4.0 + 4.0 / 3.0, true), colors_for([0, 255, 0]));
+    assert_eq!(render(8.0, true), colors_for([255, 0, 0]));
+    assert_eq!(render(8.1, false), colors_for(rgb));
+}
+
+pub(super) fn draw_center_marker(ctx: &Context, style: crate::config::CenterMarker) {
+    use crate::config::CenterMarker;
+    let painter = ctx.layer_painter(LayerId::background());
+    let center = ctx.content_rect().center();
+    for (width, color) in [(3.5, Color32::BLACK), (1.5, Color32::WHITE)] {
+        let stroke = Stroke::new(width, color);
+        match style {
+            CenterMarker::Cross => {
+                for axis in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
+                    painter.line_segment([center + axis * 3.0, center + axis * 10.0], stroke);
+                }
+            }
+            CenterMarker::Dot => {
+                painter.circle_filled(center, 1.25 + width * 0.5, color);
+            }
+            CenterMarker::Ring => {
+                painter.circle_stroke(center, 6.0, stroke);
+            }
+            CenterMarker::Off => return,
+        }
+    }
+}
+
+#[test]
+fn center_marker_styles_are_centered_or_hidden() {
+    use crate::config::CenterMarker;
+    let ctx = Context::default();
+    let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(1920.0, 1080.0));
+    for style in [
+        CenterMarker::Cross,
+        CenterMarker::Dot,
+        CenterMarker::Ring,
+        CenterMarker::Off,
+    ] {
+        let input = egui::RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| draw_center_marker(ui.ctx(), style));
+        output.textures_delta.clear();
+        let bounds = output.shapes.iter().fold(Rect::NOTHING, |bounds, shape| {
+            bounds.union(shape.shape.visual_bounding_rect())
+        });
+        if style == CenterMarker::Off {
+            assert_eq!(bounds, Rect::NOTHING);
+        } else {
+            assert_eq!(bounds.center(), rect.center());
+            assert!(bounds.is_positive());
+        }
+    }
+}
+
 pub(super) fn draw_virtual_cursor(ctx: &Context, pos: Pos2, icon: CursorIcon, scale: f32) {
     let scale = scale.clamp(
         crate::config::MIN_CURSOR_SCALE,

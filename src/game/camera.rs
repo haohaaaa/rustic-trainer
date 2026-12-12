@@ -6,7 +6,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 
 use crate::Snapshot;
 use crate::abi::{Api, Field, Method, Object, Vec3};
-use crate::config::CheatSettings;
+use crate::config::{CheatSettings, LaserMode};
 
 use super::hooks::{
     FREECAM_FLYING_ACTIVE, FREECAM_MOUSE_DX, FREECAM_MOUSE_DY, post_adjust_fov, set_player_aiming,
@@ -16,10 +16,19 @@ use super::*;
 
 pub(super) struct CameraTargets {
     pub(super) fov_hooked: bool,
+    pub(super) aim_state_hooked: bool,
     pub(super) get_main_camera_controller: Option<Method>,
     pub(super) get_busy_camera_controller: Option<Method>,
     pub(super) get_is_player_camera: Option<Method>,
     pub(super) get_is_scope_camera: Option<Method>,
+    current_state_param: Option<Method>,
+    camera_state: Option<Method>,
+    muzzle_joint: Option<Method>,
+    scope_controller: Option<Method>,
+    scope_camera: Option<Field>,
+    scope_enabled: [Option<Method>; 3],
+    joint_position: Option<Method>,
+    joint_rotation: Option<Method>,
     pub(super) get_camera_joint: Option<Method>,
     pub(super) get_fov: Option<Method>,
     pub(super) player_cam_param_field: Option<Field>,
@@ -53,6 +62,55 @@ impl CameraTargets {
 
         Self {
             fov_hooked,
+            muzzle_joint: api.method(ARMS, c"getMuzzleJoint", VIA_JOINT, 0).ok(),
+            scope_controller: api
+                .method(
+                    c"chainsaw.Gun",
+                    c"get_ScopeController",
+                    c"chainsaw.ScopeController",
+                    0,
+                )
+                .ok(),
+            scope_camera: api.field(c"chainsaw.ScopeController", c"_CameraRef", VIA_CAMERA),
+            scope_enabled: [
+                c"get_IsEnableOpticalScope",
+                c"get_IsEnableSpecialOpticalScope",
+                c"get_IsEnableThermalScope",
+            ]
+            .map(|name| {
+                api.method(PLAYER_EQUIPMENT, name, c"System.Boolean", 0)
+                    .ok()
+            }),
+            joint_position: api.method(VIA_JOINT, c"get_Position", c"via.vec3", 0).ok(),
+            joint_rotation: api
+                .method(VIA_JOINT, c"get_Rotation", c"via.Quaternion", 0)
+                .ok(),
+            current_state_param: api
+                .method(
+                    PLAYER_CAMERA_CONTROLLER,
+                    c"get_CurrentStateParam",
+                    c"chainsaw.PlayerCameraStateParam",
+                    0,
+                )
+                .ok(),
+            camera_state: api
+                .method(
+                    c"chainsaw.PlayerCameraStateParam",
+                    c"get_State",
+                    c"chainsaw.CameraDefine.PlayerCameraState",
+                    0,
+                )
+                .ok(),
+            aim_state_hooked: api
+                .method(
+                    c"chainsaw.PlayerCameraPositionSetting",
+                    c"getState(chainsaw.CameraDefine.PlayerCameraState)",
+                    c"chainsaw.CameraDefine.PlayerCameraState",
+                    1,
+                )
+                .ok()
+                .and_then(|m| api.add_hook(m, None, Some(hooks::post_player_camera_state), false))
+                .is_some(),
             get_main_camera_controller: api
                 .method(
                     CAMERA_SYSTEM,
@@ -148,6 +206,19 @@ impl CameraTargets {
         }
     }
 
+    pub(super) fn laser_available(&self) -> bool {
+        let muzzle = self.muzzle_joint.is_some()
+            && self.joint_position.is_some()
+            && self.joint_rotation.is_some();
+        let scope = self.scope_controller.is_some()
+            && self.scope_camera.is_some()
+            && self.scope_enabled.iter().any(Option::is_some);
+        (muzzle || scope)
+            && self.current_state_param.is_some()
+            && self.camera_state.is_some()
+            && self.get_busy_camera_controller.is_some()
+    }
+
     pub(super) fn offset_available(&self) -> bool {
         self.get_main_camera_controller.is_some()
             && self.get_busy_camera_controller.is_some()
@@ -178,6 +249,16 @@ impl Game {
         actions: &ActionRequests,
         snapshot: &mut Snapshot,
     ) {
+        // Never fall back to the last weapon during a switch or scene change.
+        let head = player.and_then(|p| api.object(self.head_updater, p));
+        let weapon = if settings.third_person_rifle_aim && self.capabilities.third_person_rifle_aim
+        {
+            head.and_then(|h| api.object(self.equipment, h))
+                .and_then(|eq| api.integer(self.equip_weapon_id?, eq))
+        } else {
+            None
+        };
+        hooks::RIFLE_AIM_WEAPON.store(weapon.unwrap_or_default(), Ordering::Relaxed);
         let Some(cam_sys) = api.singleton(CAMERA_SYSTEM) else {
             state.free_cam_active = false;
             state.free_cam_last_tick = None;
@@ -220,8 +301,7 @@ impl Game {
             }
         }
 
-        let is_aiming = player
-            .and_then(|p| api.object(self.head_updater, p))
+        let is_aiming = head
             .and_then(|head| {
                 self.camera
                     .player_head_is_hold
@@ -236,7 +316,38 @@ impl Game {
             .and_then(|m| api.object(m, cam_sys));
 
         if let Some(ctrl) = main_cam_ctrl {
-            self.apply_camera_distance_offset(api, state, ctrl, settings, is_aiming);
+            let player_cam = self
+                .camera
+                .get_is_player_camera
+                .and_then(|m| api.boolean(m, ctrl));
+            let scope_cam = self
+                .camera
+                .get_is_scope_camera
+                .and_then(|m| api.boolean(m, ctrl));
+            if player_cam.unwrap_or(true) && !scope_cam.unwrap_or(false) {
+                // PlayerHeadUpdater.IsHold can stay false during scoped rifle aim.
+                // Read the camera's actual Hold state after the override instead.
+                let laser = settings.laser_beam
+                    && self.capabilities.laser_beam
+                    && !settings.free_cam
+                    && !settings.hide_ui
+                    && !snapshot.game_cursor_active;
+                if laser {
+                    let camera = &self.camera;
+                    let holding = camera
+                        .get_busy_camera_controller
+                        .and_then(|m| api.object(m, ctrl))
+                        .and_then(|busy| api.object(camera.current_state_param?, busy))
+                        .and_then(|param| api.integer(camera.camera_state?, param))
+                        == Some(6);
+                    if holding {
+                        snapshot.laser_beam = head.and_then(|h| {
+                            self.sample_laser_beam(api, h, settings.laser_mode, snapshot)
+                        });
+                    }
+                }
+                self.apply_camera_distance_offset(api, state, ctrl, settings, is_aiming);
+            }
         }
 
         self.process_free_cam(
@@ -249,6 +360,57 @@ impl Game {
             actions,
             snapshot,
         );
+    }
+
+    fn scope_view(&self, api: Api, equipment: Object, arms: Object) -> Option<[[f32; 3]; 2]> {
+        // A camera object can still exist when the scope is detached.
+        if !self
+            .camera
+            .scope_enabled
+            .iter()
+            .flatten()
+            .any(|&m| api.boolean(m, equipment) == Some(true))
+        {
+            return None;
+        }
+        let controller = api.object(self.camera.scope_controller?, arms)?;
+        let camera = api.object_field(self.camera.scope_camera?, controller)?;
+        let go = api.object(self.visibility_stealth.component_get_game_object?, camera)?;
+        let tf = api.object(self.camera.go_get_transform?, go)?;
+        let pos = api.vec3(self.camera.transform_get_position?, tf)?;
+        let rot = api.vec3(self.camera.transform_get_rotation?, tf)?;
+        // via.Camera looks along local -Z, while the model joint faces +Z.
+        let dir = laser_direction([rot.x, rot.y, rot.z, rot.w])?.map(|x| -x);
+        Some([[pos.x, pos.y, pos.z], dir])
+    }
+
+    fn sample_laser_beam(
+        &self,
+        api: Api,
+        head: Object,
+        mode: LaserMode,
+        snapshot: &mut Snapshot,
+    ) -> Option<LaserBeam> {
+        let equipment = api.object(self.equipment, head)?;
+        let arms = api.object(self.weapon_feel.equip_weapon?, equipment)?;
+        let scope = match mode {
+            LaserMode::Muzzle => None,
+            LaserMode::Scope | LaserMode::PureScope => self.scope_view(api, equipment, arms),
+        };
+        let muzzle = || {
+            let joint = api.object(self.camera.muzzle_joint?, arms)?;
+            let pos = api.vec3(self.camera.joint_position?, joint)?;
+            let rot = api.vec3(self.camera.joint_rotation?, joint)?;
+            let dir = laser_direction([rot.x, rot.y, rot.z, rot.w])?;
+            Some([[pos.x, pos.y, pos.z], dir])
+        };
+        if snapshot.view_proj.is_none() {
+            snapshot.view_proj = self.read_camera_view_proj(api);
+        }
+        snapshot.view_proj?;
+        trace_laser(mode, muzzle, scope, |origin, direction, distance| {
+            self.cast_ray_world(api, origin, direction, distance)
+        })
     }
 
     pub(super) fn apply_camera_distance_offset(
@@ -277,20 +439,6 @@ impl Game {
         else {
             return;
         };
-
-        let is_player_cam = self
-            .camera
-            .get_is_player_camera
-            .and_then(|m| api.boolean(m, main_cam_ctrl))
-            .unwrap_or(true);
-        let is_scope_cam = self
-            .camera
-            .get_is_scope_camera
-            .and_then(|m| api.boolean(m, main_cam_ctrl))
-            .unwrap_or(false);
-        if !is_player_cam || is_scope_cam {
-            return;
-        }
 
         let Some(busy_ctrl) = api.object(get_busy, main_cam_ctrl) else {
             return;
@@ -636,6 +784,126 @@ pub(super) fn async_key_down(vk: u16) -> bool {
 }
 
 pub(super) use crate::math::{quat_from_yxz, quat_rotate_vec3};
+
+fn trace_laser(
+    mode: LaserMode,
+    muzzle: impl FnOnce() -> Option<[[f32; 3]; 2]>,
+    scope: Option<[[f32; 3]; 2]>,
+    mut cast: impl FnMut([f32; 3], [f32; 3], f32) -> AimRaycast,
+) -> Option<LaserBeam> {
+    use glam::Vec3;
+    let (start, [origin, dir]) = match (mode, scope) {
+        (LaserMode::PureScope, Some(view)) => (view[0], view),
+        (LaserMode::PureScope, None) => return None,
+        (LaserMode::Scope, Some(view)) => (muzzle()?[0], view),
+        _ => {
+            let view = muzzle()?;
+            (view[0], view)
+        }
+    };
+    let ray = cast(origin, dir, 120.0);
+    let far = std::array::from_fn(|i| origin[i] + dir[i] * 120.0);
+    let mut end = ray.destination(Some(far))?;
+    let mut hit = matches!(ray, AimRaycast::Hit(_));
+    if mode == LaserMode::Scope && scope.is_some() {
+        // Clip the visible segment separately when the lens can see past cover.
+        let delta = Vec3::from_array(end) - Vec3::from_array(start);
+        if delta.dot(Vec3::from_array(dir)) <= 0.0 || delta.length() <= 0.05 {
+            return None;
+        }
+        let segment = delta.try_normalize()?.to_array();
+        match cast(start, segment, delta.length()) {
+            AimRaycast::Hit(point) => {
+                end = point;
+                hit = true;
+            }
+            AimRaycast::Miss => {}
+            _ => return None,
+        }
+    }
+    Some(LaserBeam { start, end, hit })
+}
+
+fn laser_direction(rotation: [f32; 4]) -> Option<[f32; 3]> {
+    let q = glam::Quat::from_array(rotation);
+    let length = q.length();
+    if !length.is_finite() || length < 1e-6 {
+        return None;
+    }
+    Some(((q / length) * glam::Vec3::Z).to_array())
+}
+
+#[test]
+fn pure_scope_uses_only_the_lens_and_hides_without_it() {
+    let lens = [1.0, 2.0, 3.0];
+    let dir = [0.0, 0.0, 1.0];
+    let target = [1.0, 2.0, 8.0];
+    let muzzle = || panic!("Pure Scope must not read the muzzle");
+    let mut casts = 0;
+    let mut cast = |origin, axis, _| {
+        casts += 1;
+        assert_eq!(origin, lens);
+        assert_eq!(axis, dir);
+        AimRaycast::Hit(target)
+    };
+    let view = Some([lens, dir]);
+    let beam = trace_laser(LaserMode::PureScope, muzzle, view, &mut cast).unwrap();
+    assert_eq!(beam.start, lens);
+    assert_eq!(beam.end, target);
+    assert!(beam.hit);
+    assert!(trace_laser(LaserMode::PureScope, muzzle, None, &mut cast).is_none());
+    assert_eq!(casts, 1);
+}
+
+#[test]
+fn laser_scope_uses_lens_endpoint_and_clips_nearer_cover() {
+    let start = [0.0; 3];
+    let dir = [0.0, 0.0, 1.0];
+    let lens = [0.0, 1.0, -1.0];
+    let target = [0.0, 1.0, 4.0];
+    let cover = [0.0, 0.5, 2.0];
+    for obstacle in [None, Some(cover)] {
+        let muzzle = || Some([start, dir]);
+        let cast = |origin, axis: [f32; 3], dist: f32| {
+            if origin == lens {
+                assert_eq!(axis, dir);
+                return AimRaycast::Hit(target);
+            }
+            assert_eq!(origin, start);
+            assert!((axis[1] * dist - 1.0).abs() < 1e-5);
+            obstacle.map_or(AimRaycast::Miss, AimRaycast::Hit)
+        };
+        let beam = trace_laser(LaserMode::Scope, muzzle, Some([lens, dir]), cast).unwrap();
+        assert_eq!(beam.start, start);
+        assert_eq!(beam.end, obstacle.unwrap_or(target));
+        assert!(beam.hit);
+    }
+}
+
+#[test]
+fn laser_missing_scope_keeps_muzzle_ray_and_sky_has_no_dot() {
+    let dir = [0.0, 0.0, 1.0];
+    let muzzle = || Some([[0.0; 3], dir]);
+    let beam = trace_laser(LaserMode::Scope, muzzle, None, |origin, axis, _| {
+        assert_eq!(origin, [0.0; 3]);
+        assert_eq!(axis, dir);
+        AimRaycast::Miss
+    })
+    .unwrap();
+    assert_eq!(beam.end, [0.0, 0.0, 120.0]);
+    assert!(!beam.hit);
+    let unavailable = |_, _, _| AimRaycast::Unavailable;
+    assert!(trace_laser(LaserMode::Muzzle, muzzle, None, unavailable).is_none());
+}
+
+#[test]
+fn laser_follows_joint_rotation_and_rejects_invalid_poses() {
+    let q = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+    let dir = laser_direction((q * 2.0).to_array()).unwrap();
+    assert!((glam::Vec3::from_array(dir) - glam::Vec3::X).length() < 1e-5);
+    assert_eq!(laser_direction([0.0; 4]), None);
+    assert_eq!(laser_direction([f32::NAN; 4]), None);
+}
 
 pub(super) fn quat_to_yaw_pitch(q: [f32; 4]) -> (f32, f32) {
     let fwd = quat_rotate_vec3(q, [0.0, 0.0, -1.0]);

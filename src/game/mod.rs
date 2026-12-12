@@ -285,6 +285,13 @@ pub enum AimRaycast {
     Hit([f32; 3]),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct LaserBeam {
+    pub start: [f32; 3],
+    pub end: [f32; 3],
+    pub hit: bool,
+}
+
 impl AimRaycast {
     pub fn destination(self, sky_fallback: Option<[f32; 3]>) -> Option<[f32; 3]> {
         match self {
@@ -331,6 +338,8 @@ pub struct Capabilities {
     pub enemies: bool,
     pub item_adder: bool,
     pub camera_fov: bool,
+    pub third_person_rifle_aim: bool,
+    pub laser_beam: bool,
     pub camera_offset: bool,
     pub free_cam: bool,
     pub lighting_tonemap: bool,
@@ -1046,6 +1055,8 @@ impl Game {
         let progression = ProgressionTargets::resolve(api);
         let convenience = ConvenienceTargets::resolve(api);
         let camera = CameraTargets::resolve(api);
+        let equip_weapon_id =
+            getter(PLAYER_EQUIPMENT, c"get_EquipWeaponID", c"chainsaw.WeaponID").ok();
         let visibility_stealth = VisibilityStealthTargets::resolve(api);
         let lighting = LightingTargets::resolve(api);
         let item_adder = ItemAdderTargets::resolve(api);
@@ -1089,6 +1100,8 @@ impl Game {
             enemies: convenience.enemies_available(),
             item_adder: item_adder.available(),
             camera_fov: camera.fov_hooked,
+            third_person_rifle_aim: camera.aim_state_hooked && equip_weapon_id.is_some(),
+            laser_beam: camera.laser_available() && weapon_feel.equip_weapon.is_some(),
             camera_offset: camera.offset_available(),
             free_cam: camera.free_cam_available(&convenience),
             lighting_tonemap: lighting.tonemap_available(&convenience),
@@ -1146,8 +1159,7 @@ impl Game {
                 c"chainsaw.CharacterHeadUpdater",
             )?,
             equipment: getter(PLAYER_HEAD_UPDATER, c"get_Equipment", PLAYER_EQUIPMENT)?,
-            equip_weapon_id: getter(PLAYER_EQUIPMENT, c"get_EquipWeaponID", c"chainsaw.WeaponID")
-                .ok(),
+            equip_weapon_id,
             last_equip_weapon_id: getter(
                 PLAYER_EQUIPMENT,
                 c"get_LastEquipWeaponID",
@@ -1465,6 +1477,22 @@ mod tests {
         format_play_time,
     };
     use crate::config::CheatSettings;
+
+    #[test]
+    fn rifle_aim_only_replaces_sight_states_for_equipped_rifles() {
+        use super::hooks::use_shoulder_aim;
+        for weapon in [4400, 4401, 4402] {
+            for state in [7, 8, 9, 10, 11] {
+                assert!(use_shoulder_aim(weapon, state));
+            }
+            for state in [0, 6, 12, 13, 16, u32::MAX] {
+                assert!(!use_shoulder_aim(weapon, state));
+            }
+        }
+        for weapon in [0, -1, 4000, 4200, 4403, 4500, 275_475_456] {
+            assert!(!use_shoulder_aim(weapon, 8));
+        }
+    }
 
     #[test]
     fn aim_destination_prefers_terrain_and_falls_back_only_after_a_miss() {
