@@ -47,7 +47,7 @@
 以“是否存在独立子工程目录”为界限划分文档位置，兼顾上下文局部性与平铺目录的整洁度：
 
 - **全局与跨模块文档放在仓库根目录下的 `docs/`**。这里收录仓库的 `DEV_GUIDE`、`PROJECT_SPEC`、跨模块契约的权威 `SPEC` 和全仓适用的 `DEV_MATERIALS`。
-- **架构元文档放在 `docs/meta/`**。文档架构、`SPEC` 架构、初始化说明、术语表和 `SPEC_TASK_BLOCK` 的 JSON Schema 各自成文，后续的目录模板和写作附录也按主题放置。
+- **架构元文档放在 `docs/meta/`**。文档架构、`SPEC` 架构、[功能与架构探讨 `WORKFLOW`](design-discussion-WORKFLOW.md)、初始化说明、术语表和 `SPEC_TASK_BLOCK` 的 JSON Schema 各自成文，后续的目录模板和写作附录也按主题放置。
 - **拥有独立根目录和清单的子工程或模块就近使用 `<module>/docs/`**。模块的 `DEV_GUIDE`、`MODULE_SPEC`、`ROADMAP` 和 `DEV_MATERIALS` 随模块维护，便于查阅和随模块退役。
 - **没有独立清单的功能目录或平铺目录（如 `src/manage-config/`、`src/file-tools/`、`bin/`、`scripts/`）→ 集中放 `docs/` 下对应子目录**。
 
