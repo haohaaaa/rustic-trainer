@@ -97,7 +97,7 @@ Schema 3 定义 Trainer 的运行时 Pack。基础协议统一描述所有 Pack 
         "result": "passed",
         "command": "cargo test --locked --quiet pack::",
         "verifiedAt": "2026-12-05",
-        "report": "runtime-verification-VERIFICATION.md"
+        "report": "runtime-packs-VERIFICATION.md#运行时-mod-包"
       }
     }
   ]

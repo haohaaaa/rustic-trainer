@@ -666,8 +666,14 @@ pub(super) fn draw_misc_card(
             }
         });
     });
+}
 
-    ui.add_space(6.0);
+pub(super) fn draw_minigame_helpers_card(
+    ui: &mut Ui,
+    state: &mut UiState<'_>,
+    snapshot: Snapshot,
+    interactive: bool,
+) {
     Misc.card(ui, "GAMEPLAY & MINIGAME HELPERS", |ui| {
         ui.horizontal_wrapped(|ui| {
             let ready = interactive && snapshot.phase == Phase::Ready;

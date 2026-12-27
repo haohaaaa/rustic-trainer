@@ -83,9 +83,7 @@ fn default_screenshot_path(data_dir: Option<&Path>) -> PathBuf {
     let filename = format!("re4r_{millis}.png");
     match data_dir {
         Some(dir) => dir.join("screenshots").join(filename),
-        None => std::env::temp_dir()
-            .join("rustic-trainer")
-            .join(filename),
+        None => std::env::temp_dir().join("rustic-trainer").join(filename),
     }
 }
 

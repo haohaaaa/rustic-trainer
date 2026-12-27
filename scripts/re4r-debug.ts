@@ -305,7 +305,7 @@ const USAGE = [
   "Usage: pnpm debug [--json|--pretty] [--trace] <command>",
   "  status                 Show Trainer & Lua bridge status",
   "  reload [--package <zip>]  Reload, optionally updating from the same Fluffy ZIP",
-  "  logs [limit] [--since <seq>]  Read up to 512 recent logs or poll from a cursor",
+  "  logs [limit] [--since <seq>] [--grep <pattern>] [--reframework]  Read recent logs or re2_framework_log.txt tail",
   "  snapshot               Read the latest sampled game state",
   "  perf [--reset]         Read or reset Trainer callback timings",
   "  crash [--file <path>]  Read the latest crash report, optionally offline",
@@ -346,7 +346,7 @@ export async function run(
     trace: ["file"],
     screenshot: ["out", "ui"],
     reload: ["package"],
-    logs: ["since"],
+    logs: ["since", "grep", "reframework"],
     perf: ["reset"],
     crash: ["file"],
     result: ["file"],
@@ -605,6 +605,11 @@ export async function run(
     const limit = parseOptionalLimit(rest[0], 512);
     const cursor =
       typeof options.since === "string" ? Number(options.since) : undefined;
+    const grep =
+      typeof options.grep === "string" && options.grep.length > 0
+        ? options.grep
+        : undefined;
+    const useReframework = options.reframework === true;
     if (
       cursor !== undefined &&
       (!Number.isSafeInteger(cursor) ||
@@ -613,17 +618,63 @@ export async function run(
     ) {
       throw new Error("--since must be a nonnegative integer");
     }
+    const matcher = (() => {
+      if (!grep) return null;
+      try {
+        const re = new RegExp(grep, "i");
+        return (text: string) => re.test(text);
+      } catch {
+        const lower = grep.toLowerCase();
+        return (text: string) => text.toLowerCase().includes(lower);
+      }
+    })();
+    if (useReframework) {
+      if (cursor !== undefined) {
+        throw new Error("--since cannot be combined with --reframework");
+      }
+      const status = (await call("status")) as Record<string, unknown>;
+      const crashPath =
+        typeof status.crash_report_path === "string"
+          ? status.crash_report_path
+          : undefined;
+      if (!crashPath) {
+        throw new Error("Could not locate game directory from status.crash_report_path");
+      }
+      const gameDir = path.dirname(path.dirname(path.dirname(path.dirname(crashPath))));
+      const logPath = path.join(gameDir, "re2_framework_log.txt");
+      const raw = await fs.readFile(logPath, "utf8");
+      const allLines = raw.split(/\r?\n/);
+      if (allLines.at(-1) === "") allLines.pop();
+      const filtered = matcher ? allLines.filter((line) => matcher(line)) : allLines;
+      const tail = filtered.slice(-(limit ?? 100));
+      return {
+        command: "logs",
+        payload: {
+          source: "re2_framework_log.txt",
+          path: logPath,
+          lines: tail,
+        },
+      };
+    }
+    const rawLogs = await call(
+      "logs.tail",
+      limit === undefined && cursor === undefined
+        ? undefined
+        : {
+            ...(limit === undefined ? {} : { limit }),
+            ...(cursor === undefined ? {} : { since_seq: cursor }),
+          },
+    );
+    const payload =
+      matcher && Array.isArray(rawLogs)
+        ? rawLogs.filter(
+            (entry) =>
+              isObject(entry) && matcher(String(entry.message ?? "")),
+          )
+        : rawLogs;
     return {
       command: "logs",
-      payload: await call(
-        "logs.tail",
-        limit === undefined && cursor === undefined
-          ? undefined
-          : {
-              ...(limit === undefined ? {} : { limit }),
-              ...(cursor === undefined ? {} : { since_seq: cursor }),
-            },
-      ),
+      payload,
     };
   }
   if (cmd === "history" && rest.length <= 1) {
@@ -754,6 +805,14 @@ function formatHuman(command: string, payload: unknown): string {
     }
     return lines.join("\n");
   }
+  if (
+    command === "logs" &&
+    isObject(payload) &&
+    Array.isArray(payload.lines)
+  ) {
+    if (payload.lines.length === 0) return "No matching log lines.";
+    return payload.lines.map((line) => String(line)).join("\n");
+  }
   if (command === "logs" && Array.isArray(payload)) {
     if (payload.length === 0) return "No logs.";
     return payload
@@ -810,6 +869,8 @@ async function main() {
         text: { type: "string" },
         number: { type: "string" },
         since: { type: "string" },
+        grep: { type: "string" },
+        reframework: { type: "boolean" },
         reset: { type: "boolean" },
       },
     });

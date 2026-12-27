@@ -115,7 +115,9 @@ pub(crate) fn ai_pack_prompt(code: &str, root: &str, library_dir: &str) -> Strin
     });
 
     if library_dir.trim().is_empty() {
-        let template = custom_template.as_deref().unwrap_or(DEFAULT_AI_PROMPT_NO_DIR);
+        let template = custom_template
+            .as_deref()
+            .unwrap_or(DEFAULT_AI_PROMPT_NO_DIR);
         template.replace("{root}", root)
     } else {
         let template = custom_template
@@ -362,10 +364,7 @@ fn scan_locales_dir(locales_dir: &Path) -> BTreeMap<String, DiskLocale> {
         let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
             continue;
         };
-        if !name.ends_with(".json")
-            || name.starts_with('_')
-            || name.ends_with(".schema.json")
-        {
+        if !name.ends_with(".json") || name.starts_with('_') || name.ends_with(".schema.json") {
             continue;
         }
         let Ok(text) = std::fs::read_to_string(&path) else {

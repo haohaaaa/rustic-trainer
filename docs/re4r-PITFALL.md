@@ -10,7 +10,8 @@
 - `input.rs` 必须同时拦截 `WM_INPUT` 的 `RIM_TYPEKEYBOARD` 与 `RIM_TYPEMOUSE`（`usButtonFlags`），并用 `swallowing_escape` / `swallowing_mouse_click` 锁存完整按下➔抬起+`160ms` 周期；
 - `lib.rs` 在 `on_message` 与 `on_present` 中同步调用 `game::set_block_game_input(block_kb, block_esc, block_mouse)`，由 `game.rs` 的 PostHook 将对应托管查询返回值清零。
 - RE4R 即使在主菜单也会调用 `ShowCursor(FALSE)` 隐藏 Win32 硬件光标，因此**不能用 `GetCursorInfo` 判断游戏是否处于菜单光标模式**；也不能用“距离屏幕中心 `> 6px`”的启发式判断（3D 游戏中单帧快速甩鼠标会在游戏 `SetCursorPos(center)` 前触发偏移，导致光标被反复吸回屏幕中心）。
-- **正确做法（已在 `game.rs::is_game_cursor_active` 实现）**：查询 `chainsaw.GuiManager::get_GuiOpenCloseData()::get_CurrActiveInputevel() > 0`（注意 TDB 原生拼写漏了 `L`，即 `get_CurrActiveInputevel`）或 `snapshot.phase != Phase::Ready`。当处于菜单光标模式时使用 `WM_MOUSEMOVE` + `GetClientRect` 缩放（与游戏光标 100% 重合）；当处于 3D 游戏（`InputLevel == 0`）时忽略 `WM_MOUSEMOVE`、仅累加 `WM_INPUT` 相对位移。
+- **正确做法（`src/game/mod.rs` 的 `snapshot.game_cursor_active`）**：仅综合 `chainsaw.GuiManager::get_GuiOpenCloseData()::get_CurrActiveInputevel() > 0`（注意 TDB 原生拼写漏了 `L`，即 `get_CurrActiveInputevel`）、`chainsaw.GuiManager::isMousePointerDispGui(0, 0)` 或 `snapshot.phase != Phase::Ready`。**不要**把 `operation_enabled == false` 并入 `game_cursor_active`（实机在正常跑图或 Trainer 接管输入时也会为 `false`，会同时导致光标锁回屏幕中心并隐藏 ESP）。当处于菜单/背包光标模式时使用 `WM_MOUSEMOVE` + `GetClientRect` 缩放（与游戏光标重合，不要额外隐藏 `draw_virtual_cursor`）；当处于 3D 游戏时忽略 `WM_MOUSEMOVE`、仅累加 `WM_INPUT` 相对位移。
+- **背包界面双光标错位与 `GuiType::MouseCursor` 常驻陷阱（2026-12-27 实机复现）**：背包（`ITEMS`）打开时 `get_CurrActiveInputevel()` 仍为 `0`、`PlayerHeadUpdater::get_OperationEnabled()` 也可能为 `true`，导致仅靠这两项会忽略 `WM_MOUSEMOVE`、改用原始 `WM_INPUT` 增量而与游戏软光标错位。同时**不能**改用 `isOpenGui(19, 0)`（`chainsaw.GuiType::MouseCursor`）：实机验证它在正常跑图时也常驻 `true`，会导致 `uses_os_cursor` 误开、光标跟着游戏锁鼠标回屏幕中心。应改用 `chainsaw.GuiManager::isMousePointerDispGui(chainsaw.RenderOutputType, via.hid.GamePadButton)`（参数 `0, 0`）：背包打开为 `true`，正常跑图为 `false`（已绑定于 `src/game/world.rs::gui_is_mouse_pointer_disp`，`gen 23` 热重载验证）。
 - 暂停菜单检测字段名为 `<ActiveGuiTypeBit_0>k__BackingField`（无前导下划线），bits `53 | 54` 对应 `InGameMenu` / `InGameMenuBackground`。
 
 - **Pack 选择器**（2026-12-04）。用户在游戏中打开进程内选择器后，弹窗已显示，鼠标仍留在游戏中。选择器改用独立进程，启动时交接鼠标捕获和前台窗口。用户复测确认可以用鼠标操作独立 ZIP 选择器。[定点校验](rustic-trainer-SPEC.md#运行时-mod-包)
@@ -24,7 +25,7 @@
 
 ## 布局、图形填充与滑条抖动
 
-- **功能卡片右侧裁切（egui 0.38，2026-12-08 离线复现）**。滑条内部把轨道和可编辑数值框放进同一行。即使外层使用 `horizontal_wrapped`，这组控件也可能超出列宽并撑宽后续行。把放不下的滑条组移到下一行，长列表条目用可换行的布局，填满行宽的滑条按字号给数值框预留空间。功能卡片按列宽分配，外层提供纵向滚动。[布局验证记录](runtime-verification-VERIFICATION.md#功能卡片布局)
+- **功能卡片右侧裁切（egui 0.38，2026-12-08 离线复现）**。滑条内部把轨道和可编辑数值框放进同一行。即使外层使用 `horizontal_wrapped`，这组控件也可能超出列宽并撑宽后续行。把放不下的滑条组移到下一行，长列表条目用可换行的布局，填满行宽的滑条按字号给数值框预留空间。功能卡片按列宽分配，外层提供纵向滚动。[布局验证记录](overlay-debug-VERIFICATION.md#功能卡片布局)
 - `ui.add_enabled_ui(...)` 在横排中会分配子 `Ui`，用掉当前行的剩余宽度。用 `ui.add_enabled(enabled, Widget)` 禁用单个控件。需要分组禁用的控件可另起一行。
 - 折线图下方半透明填充严禁使用 `PathShape::convex_polygon`（非凸波形会产生斜向三角扇伪影），必须逐段构造垂直梯形条 `egui::Mesh`。
 - `egui` 默认拉丁字体不含 `● / ━ / ◆` 等几何符号，图例应直接用 `Painter` 绘制矢量形状；`egui::Id::new` 已弃用，统一使用 `egui::Id::unique`。
@@ -52,7 +53,7 @@
 ## 模型部件与地形射线
 
 - 玩家外观可能分布在多个 `via.render.Mesh`。遍历 `BodyGameObject` 的 `Transform` 子树，并跳过挂有 `chainsaw.Arms` 的武器分支。用 `getPartsEnableIndicesCount` 和 `getPartsEnableIndices` 枚举有效部件。当前服装实测不少网格只有部件 `0`，`getPartsEnableCount` 返回的是标志位容量 `256`。材质名用于标识网格，单个部件保留实际 ID。
-- 梯子、跳下和过场动作期间，游戏会接管角色状态。修改穿墙或落点时保留动作期间的暂停与恢复路径。行为条件见 [Trainer `MODULE_SPEC`](rustic-trainer-SPEC.md#地形支撑与画面落点)，既有验收见[地形实测](runtime-verification-VERIFICATION.md#地形支撑与探索)。
+- 梯子、跳下和过场动作期间，游戏会接管角色状态。修改穿墙或落点时保留动作期间的暂停与恢复路径。行为条件见 [Trainer `MODULE_SPEC`](rustic-trainer-SPEC.md#地形支撑与画面落点)，既有验收见[地形实测](gameplay-VERIFICATION.md#地形支撑与探索)。
 - 地形射线使用静态重载 `via.physics.System::castRay(CastRayQuery, CastRayResult) -> System.Void`。由调用方创建结果对象，查询使用 `chainsaw.CollisionUtil.Filter.TerrainAll`，并按距离排序。读取 `getContactPoint(0)` 返回的未装箱 `ContactPoint.Position`（偏移 `0x0`，三个 `f32`）。单参数重载返回的指针在本机实测无法作为托管对象读取。
 - 屏幕鼠标转世界射线使用 `invert_mat4(&view_proj)` 在 `ndc_z = 0.5` 反投影后取 `normalize(p_mid - cam_pos)`，兼容标准 Z 与 Reverse-Z 投影矩阵。`Pick on screen` 激活且鼠标在主窗口外时置 `gizmo_hovered = true`，复用 `InputBridge` 拦截游戏点击，避免误开枪。
-- 地形支撑排查应分开核对渲染表面、实际碰撞和临时物体的清理。使用[地形射线探针](re4r-debug-TOOLING.md#terrain-raycast-probe)，已有结果见[地形实测](runtime-verification-VERIFICATION.md#地形支撑与探索)。
+- 地形支撑排查应分开核对渲染表面、实际碰撞和临时物体的清理。使用[地形射线探针](re4r-debug-TOOLING.md#terrain-raycast-probe)，已有结果见[地形实测](gameplay-VERIFICATION.md#地形支撑与探索)。

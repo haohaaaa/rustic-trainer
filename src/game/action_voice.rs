@@ -28,7 +28,7 @@ use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::core::{PCSTR, w};
 
 use crate::abi::{Api, Field, Method, Object, RetainedObject};
-use crate::config::ActionVoicePreset;
+use crate::config::{ActionVoiceLanguage, ActionVoicePreset};
 
 use super::{Game, VIA_COMPONENT, VIA_GAME_OBJECT};
 
@@ -58,6 +58,15 @@ const PAK_ENTRY_SIZE: usize = 48;
 const MAX_PAK_ENTRIES: usize = 2_000_000;
 const MAX_BANK_BYTES: usize = 32 * 1024 * 1024;
 
+/// Localized Wwise `.sbnk` stems for Leon's own combat/effort/breathing and emote voice banks.
+/// Used when replacing Leon's voice language in place without switching voice character.
+const LEON_BANK_STEMS: [&str; 4] = [
+    "ch_cha0_voice_media",
+    "ch_cha0_voice",
+    "ch_cha0_voice_emo_media",
+    "ch_cha0_voice_emo",
+];
+
 /// Localized Wwise `.sbnk` stems (under `natives/stm/_chainsaw/sound/wwise/`) loaded via
 /// `AK::SoundEngine::LoadBankMemoryCopy` so Ada's voice works on a cold-start main campaign.
 /// `mc_chi4_vo.sbnk` (`bankId = 0x88567600`) contains Ada's 45 combat/effort/breathing events,
@@ -72,13 +81,13 @@ type UnloadBankByIdFn = unsafe extern "system" fn(u32, *const c_void) -> i32;
 type RawExport = unsafe extern "system" fn() -> isize;
 
 #[derive(Clone, Copy)]
-struct WwiseBankApi {
+pub(super) struct WwiseBankApi {
     load_memory_copy: LoadBankMemoryCopyFn,
     unload_by_id: UnloadBankByIdFn,
 }
 
 impl WwiseBankApi {
-    fn resolve() -> Option<Self> {
+    pub(super) fn resolve() -> Option<Self> {
         let module = unsafe { GetModuleHandleW(w!("re4.exe")).ok()? };
         let load_raw = unsafe {
             GetProcAddress(
@@ -107,26 +116,81 @@ impl WwiseBankApi {
             unload_by_id: unsafe { std::mem::transmute::<RawExport, UnloadBankByIdFn>(unload_raw) },
         })
     }
+
+    pub(super) fn load_synthetic(self, bytes: &[u8]) -> Result<OwnedWwiseBank, i32> {
+        let size = u32::try_from(bytes.len()).expect("bounded PAK bank size");
+        let mut bank_id = 0;
+        let result = unsafe { (self.load_memory_copy)(bytes.as_ptr().cast(), size, &mut bank_id) };
+        if result != AK_SUCCESS {
+            return Err(result);
+        }
+        Ok(OwnedWwiseBank {
+            bank_id,
+            unload: self.unload_by_id,
+        })
+    }
 }
 
-struct OwnedWwiseBank {
+pub(super) struct OwnedWwiseBank {
     bank_id: u32,
     unload: UnloadBankByIdFn,
 }
 
+impl OwnedWwiseBank {
+    pub(super) fn unload(&mut self) -> i32 {
+        let id = std::mem::take(&mut self.bank_id);
+        if id == 0 {
+            return AK_SUCCESS;
+        }
+        unsafe { (self.unload)(id, ptr::null()) }
+    }
+}
+
 impl Drop for OwnedWwiseBank {
     fn drop(&mut self) {
-        if self.bank_id != 0 {
+        self.unload();
+    }
+}
+
+struct ReplacedGameBank {
+    bank_id: u32,
+    original_lang: String,
+    stem: &'static str,
+    game_dir: PathBuf,
+    load_memory_copy: LoadBankMemoryCopyFn,
+    unload: UnloadBankByIdFn,
+}
+
+impl Drop for ReplacedGameBank {
+    fn drop(&mut self) {
+        if self.bank_id == 0 {
+            return;
+        }
+        unsafe {
+            (self.unload)(self.bank_id, ptr::null());
+        }
+        if let Some(bytes) =
+            read_sbnk_from_game_paks(&self.game_dir, self.stem, &self.original_lang)
+            && let Ok(size) = u32::try_from(bytes.len())
+        {
+            let mut restored_id: u32 = 0;
             unsafe {
-                (self.unload)(self.bank_id, ptr::null());
+                (self.load_memory_copy)(bytes.as_ptr().cast(), size, &mut restored_id);
             }
         }
     }
 }
 
+fn read_sbnk_bank_id(bytes: &[u8]) -> Option<u32> {
+    if bytes.len() < 16 || &bytes[0..4] != b"BKHD" {
+        return None;
+    }
+    Some(u32::from_le_bytes(bytes[12..16].try_into().ok()?))
+}
+
 fn bank_stems_for(preset: ActionVoicePreset) -> &'static [&'static str] {
     match preset {
-        ActionVoicePreset::Original => &[],
+        ActionVoicePreset::Original => &LEON_BANK_STEMS,
         ActionVoicePreset::Ada => &ADA_BANK_STEMS,
         ActionVoicePreset::Ashley => &ASHLEY_BANK_STEMS,
     }
@@ -231,8 +295,7 @@ fn collect_pak_paths(game_dir: &Path) -> Vec<PathBuf> {
     patches
 }
 
-fn read_entry_from_pak(pak_path: &Path, target_hashes: (u32, u32)) -> Option<Vec<u8>> {
-    let mut file = File::open(pak_path).ok()?;
+fn read_pak_table(file: &mut File) -> Option<Vec<u8>> {
     let mut hdr = [0u8; 16];
     file.read_exact(&mut hdr).ok()?;
     if &hdr[0..4] != PAK_MAGIC || hdr[4] != 4 || hdr[5] != 0 {
@@ -248,46 +311,52 @@ fn read_entry_from_pak(pak_path: &Path, target_hashes: (u32, u32)) -> Option<Vec
     }
     let mut table = vec![0u8; count * PAK_ENTRY_SIZE];
     file.read_exact(&mut table).ok()?;
+    Some(table)
+}
 
-    let (want_l, want_u) = target_hashes;
-    for chunk in table.as_chunks::<PAK_ENTRY_SIZE>().0 {
-        let hl = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-        let hu = u32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]);
-        if hl != want_l || hu != want_u {
-            continue;
-        }
-        let offset = u64::from_le_bytes(chunk[8..16].try_into().ok()?);
-        let comp_size = u64::from_le_bytes(chunk[16..24].try_into().ok()?) as usize;
-        let uncomp_size = u64::from_le_bytes(chunk[24..32].try_into().ok()?) as usize;
-        let flags = u64::from_le_bytes(chunk[32..40].try_into().ok()?);
-        let comp_type = flags & 0xf;
-        let enc_type = (flags >> 16) & 0xff;
-        if enc_type != 0
-            || comp_size == 0
-            || comp_size > MAX_BANK_BYTES
-            || uncomp_size > MAX_BANK_BYTES
-        {
-            return None;
-        }
-        file.seek(SeekFrom::Start(offset)).ok()?;
-        let mut raw = vec![0u8; comp_size];
-        file.read_exact(&mut raw).ok()?;
-        let data = match comp_type {
-            0 => raw,
-            2 => {
-                let mut decoder = ruzstd::decoding::StreamingDecoder::new(raw.as_slice()).ok()?;
-                let mut out = Vec::with_capacity(uncomp_size);
-                decoder.read_to_end(&mut out).ok()?;
-                out
-            }
-            _ => return None,
-        };
-        if data.len() >= 16 && &data[0..4] == b"BKHD" {
-            return Some(data);
-        }
+fn pak_entry_hashes(entry: &[u8; PAK_ENTRY_SIZE]) -> (u32, u32) {
+    (
+        u32::from_le_bytes(entry[0..4].try_into().unwrap()),
+        u32::from_le_bytes(entry[4..8].try_into().unwrap()),
+    )
+}
+
+fn read_pak_payload(file: &mut File, entry: &[u8; PAK_ENTRY_SIZE]) -> Option<Vec<u8>> {
+    let offset = u64::from_le_bytes(entry[8..16].try_into().ok()?);
+    let comp_size = u64::from_le_bytes(entry[16..24].try_into().ok()?) as usize;
+    let uncomp_size = u64::from_le_bytes(entry[24..32].try_into().ok()?) as usize;
+    let flags = u64::from_le_bytes(entry[32..40].try_into().ok()?);
+    if (flags >> 16) & 0xff != 0
+        || comp_size == 0
+        || comp_size > MAX_BANK_BYTES
+        || uncomp_size > MAX_BANK_BYTES
+    {
         return None;
     }
-    None
+    file.seek(SeekFrom::Start(offset)).ok()?;
+    let mut raw = vec![0u8; comp_size];
+    file.read_exact(&mut raw).ok()?;
+    match flags & 0xf {
+        0 => Some(raw),
+        2 => {
+            let mut decoder = ruzstd::decoding::StreamingDecoder::new(raw.as_slice()).ok()?;
+            let mut out = Vec::with_capacity(uncomp_size);
+            decoder.read_to_end(&mut out).ok()?;
+            Some(out)
+        }
+        _ => None,
+    }
+}
+
+fn read_entry_from_pak(pak_path: &Path, target_hashes: (u32, u32)) -> Option<Vec<u8>> {
+    let mut file = File::open(pak_path).ok()?;
+    let table = read_pak_table(&mut file)?;
+    let entry = table
+        .as_chunks::<PAK_ENTRY_SIZE>()
+        .0
+        .iter()
+        .find(|entry| pak_entry_hashes(entry) == target_hashes)?;
+    read_pak_payload(&mut file, entry)
 }
 
 fn read_sbnk_from_game_paks(game_dir: &Path, stem: &str, lang: &str) -> Option<Vec<u8>> {
@@ -303,12 +372,379 @@ fn read_sbnk_from_game_paks(game_dir: &Path, stem: &str, lang: &str) -> Option<V
     for rel in candidates {
         let hashes = hash_pak_path(&rel);
         for pak in &paks {
-            if let Some(data) = read_entry_from_pak(pak, hashes) {
+            if let Some(data) = read_entry_from_pak(pak, hashes)
+                && read_sbnk_bank_id(&data).is_some()
+            {
                 return Some(data);
             }
         }
     }
     None
+}
+
+pub(super) fn read_dialogue_bank(
+    game_dir: &Path,
+    stem: &str,
+    lang: &str,
+    id_base: u32,
+) -> Option<(Vec<u8>, HashMap<u32, u32>)> {
+    let paks = collect_pak_paths(game_dir);
+    let read = |path: String| {
+        let hashes = hash_pak_path(&path);
+        paks.iter().find_map(|pak| read_entry_from_pak(pak, hashes))
+    };
+    let path = format!("_chainsaw/sound/wwise/{stem}");
+    let bank = read(format!("natives/stm/{path}.sbnk.1.x64.{lang}"))?;
+    let index = read(format!("natives/stm/{path}.spck.1.x64.{lang}"))?;
+    let stream = read(format!("natives/stm/streaming/{path}.spck.1.x64.{lang}"))?;
+    build_in_memory_dialogue_pack_bank(&bank, &index, &stream, id_base)
+}
+
+#[derive(Default)]
+pub(super) struct DialogueBankFiles {
+    bank: Vec<u8>,
+    index: Vec<u8>,
+    stream: Vec<u8>,
+}
+
+impl DialogueBankFiles {
+    pub(super) fn synthesize(
+        &self,
+        id_base: u32,
+        select: impl Fn(u32) -> bool,
+    ) -> Option<(Vec<u8>, HashMap<u32, u32>)> {
+        build_dialogue_bank(&self.bank, &self.index, &self.stream, id_base, true, select)
+    }
+}
+
+pub(super) fn read_scene_dialogue_banks(
+    game_dir: &Path,
+    stems: &[String],
+    lang: &str,
+) -> Vec<(usize, DialogueBankFiles)> {
+    let mut wanted = HashMap::new();
+    for (scene, stem) in stems.iter().enumerate() {
+        let path = format!("_chainsaw/sound/wwise/{stem}");
+        for (part, name) in [
+            format!("natives/stm/{path}.sbnk.1.x64.{lang}"),
+            format!("natives/stm/{path}.spck.1.x64.{lang}"),
+            format!("natives/stm/streaming/{path}.spck.1.x64.{lang}"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            wanted.insert(hash_pak_path(&name), (scene, part));
+        }
+    }
+
+    let mut files = std::collections::BTreeMap::<usize, DialogueBankFiles>::new();
+    for path in collect_pak_paths(game_dir) {
+        let Ok(mut file) = File::open(path) else {
+            continue;
+        };
+        let Some(table) = read_pak_table(&mut file) else {
+            continue;
+        };
+        for entry in table.as_chunks::<PAK_ENTRY_SIZE>().0 {
+            let hashes = pak_entry_hashes(entry);
+            let Some(&(scene, part)) = wanted.get(&hashes) else {
+                continue;
+            };
+            if let Some(bytes) = read_pak_payload(&mut file, entry) {
+                let parts = files.entry(scene).or_default();
+                *[&mut parts.bank, &mut parts.index, &mut parts.stream][part] = bytes;
+                wanted.remove(&hashes);
+            }
+        }
+    }
+    files
+        .into_iter()
+        .filter(|(_, files)| !files.bank.is_empty())
+        .collect()
+}
+
+fn build_spck_stream_map(spck_index: &[u8]) -> Option<HashMap<u32, (usize, usize)>> {
+    if spck_index.len() < 28 || &spck_index[0..4] != b"AKPK" {
+        return None;
+    }
+    let lang_sz = u32::from_le_bytes(spck_index[12..16].try_into().ok()?) as usize;
+    let bank_sz = u32::from_le_bytes(spck_index[16..20].try_into().ok()?) as usize;
+    let stream_off = 28usize.checked_add(lang_sz)?.checked_add(bank_sz)?;
+    if stream_off + 4 > spck_index.len() {
+        return None;
+    }
+    let count =
+        u32::from_le_bytes(spck_index[stream_off..stream_off + 4].try_into().ok()?) as usize;
+    let mut map = HashMap::with_capacity(count);
+    for i in 0..count {
+        let e = stream_off + 4 + i * 20;
+        if e + 20 > spck_index.len() {
+            break;
+        }
+        let fid = u32::from_le_bytes(spck_index[e..e + 4].try_into().ok()?);
+        let blk = u32::from_le_bytes(spck_index[e + 4..e + 8].try_into().ok()?) as usize;
+        let fsz = u32::from_le_bytes(spck_index[e + 8..e + 12].try_into().ok()?) as usize;
+        let start = u32::from_le_bytes(spck_index[e + 12..e + 16].try_into().ok()?) as usize;
+        if let Some(byte_off) = start.checked_mul(blk) {
+            map.insert(fid, (byte_off, fsz));
+        }
+    }
+    Some(map)
+}
+
+/// Synthesizes a single self-contained in-memory Wwise soundbank (`ver = 140`) containing
+/// every `Event (type 4, 1 action) -> Action (type 3) -> Sound (type 2, streamType = 2)` entry
+/// whose `.wem` payload exists in `spck_stream`. Each `.wem` is deduplicated in `DATA` and
+/// switched to `streamType = 0` (embedded in-memory), returning `(bank_bytes, event_map)`
+/// mapping `orig_event_id -> synth_event_id`.
+fn build_in_memory_dialogue_pack_bank(
+    bnk: &[u8],
+    spck_index: &[u8],
+    spck_stream: &[u8],
+    id_base: u32,
+) -> Option<(Vec<u8>, HashMap<u32, u32>)> {
+    build_dialogue_bank(bnk, spck_index, spck_stream, id_base, false, |_| true)
+}
+
+fn wwise_node_routing(node: &[u8], start: usize) -> Option<(usize, u32, u32)> {
+    // Wwise v140 NodeBaseParams starts with variable-sized effect and metadata lists.
+    let effects = usize::from(*node.get(start + 1)?);
+    let metadata = start + 2 + usize::from(effects > 0) + effects * 7;
+    let metadata_count = usize::from(*node.get(metadata + 1)?);
+    let bus_offset = metadata + 3 + metadata_count * 6;
+    let bus = u32::from_le_bytes(node.get(bus_offset..bus_offset + 4)?.try_into().ok()?);
+    let parent = u32::from_le_bytes(node.get(bus_offset + 4..bus_offset + 8)?.try_into().ok()?);
+    Some((bus_offset, bus, parent))
+}
+
+fn inherited_scene_bus(sound: &[u8], objects: &HashMap<u32, (u8, &[u8])>) -> Option<(usize, u32)> {
+    // Codec sources have no plugin parameters between AkBankSourceData and NodeBaseParams.
+    if sound.get(4)? & 0xf != 1 {
+        return None;
+    }
+    let (offset, bus, mut parent) = wwise_node_routing(sound, 18)?;
+    if bus != 0 {
+        return None;
+    }
+    // A scene bank can load after its synthetic replacement. Resolve the authored output
+    // explicitly so playback does not depend on Wwise attaching to the original Actor-Mixer.
+    for _ in 0..16 {
+        let &(kind, mixer) = objects.get(&parent)?;
+        if kind != 7 {
+            return None;
+        }
+        let (_, bus, next) = wwise_node_routing(mixer, 4)?;
+        if bus != 0 {
+            return Some((offset, bus));
+        }
+        parent = next;
+    }
+    None
+}
+
+fn build_dialogue_bank(
+    bnk: &[u8],
+    spck_index: &[u8],
+    spck_stream: &[u8],
+    id_base: u32,
+    scene: bool,
+    select: impl Fn(u32) -> bool,
+) -> Option<(Vec<u8>, HashMap<u32, u32>)> {
+    let stream_map = build_spck_stream_map(spck_index).unwrap_or_default();
+    let mut embedded_map = HashMap::new();
+    let mut embedded_media = &[][..];
+    let mut bkhd_body: Option<&[u8]> = None;
+    let mut objs: HashMap<u32, (u8, &[u8])> = HashMap::new();
+    let mut event_ids = Vec::new();
+    let mut pos = 0usize;
+    while pos + 8 <= bnk.len() {
+        let tag = &bnk[pos..pos + 4];
+        let sz = u32::from_le_bytes(bnk[pos + 4..pos + 8].try_into().ok()?) as usize;
+        if pos + 8 + sz > bnk.len() {
+            break;
+        }
+        let body = &bnk[pos + 8..pos + 8 + sz];
+        if tag == b"BKHD" {
+            bkhd_body = Some(body);
+        } else if tag == b"DIDX" {
+            for entry in body.as_chunks::<12>().0 {
+                let id = u32::from_le_bytes(entry[0..4].try_into().ok()?);
+                let offset = u32::from_le_bytes(entry[4..8].try_into().ok()?) as usize;
+                let size = u32::from_le_bytes(entry[8..12].try_into().ok()?) as usize;
+                embedded_map.insert(id, (offset, size));
+            }
+        } else if tag == b"DATA" {
+            embedded_media = body;
+        } else if tag == b"HIRC" && body.len() >= 4 {
+            let n = u32::from_le_bytes(body[0..4].try_into().ok()?) as usize;
+            let mut p = 4usize;
+            for _ in 0..n {
+                if p + 5 > body.len() {
+                    break;
+                }
+                let otype = body[p];
+                let olen = u32::from_le_bytes(body[p + 1..p + 5].try_into().ok()?) as usize;
+                if p + 5 + olen > body.len() || olen < 4 {
+                    break;
+                }
+                let oid = u32::from_le_bytes(body[p + 5..p + 9].try_into().ok()?);
+                if otype == 4 && select(oid) {
+                    event_ids.push(oid);
+                }
+                objs.insert(oid, (otype, &body[p + 5..p + 5 + olen]));
+                p += 5 + olen;
+            }
+        }
+        pos += 8 + sz;
+    }
+
+    let bkhd_src = bkhd_body?;
+    if bkhd_src.len() < 12
+        || bkhd_src[..4] != 140u32.to_le_bytes()
+        || id_base & 0x0007_ffff != 0
+        || event_ids.len() > 0x10000
+    {
+        return None;
+    }
+    let synth_bank_id = id_base | 1;
+    let mut next_sound_id = id_base | 0x0001_0000;
+    let mut next_action_id = id_base | 0x0002_0000;
+    let mut next_event_id = id_base | 0x0003_0000;
+    let mut next_media_id = id_base | 0x0004_0000;
+
+    let mut didx_entries: Vec<(u32, u32, u32)> = Vec::new();
+    let mut media_offsets: HashMap<u32, (u32, u32)> = HashMap::new();
+    let mut data_buf: Vec<u8> = Vec::new();
+    let mut hirc_items: Vec<(u8, Vec<u8>)> = Vec::new();
+    let mut event_map: HashMap<u32, u32> = HashMap::new();
+
+    for orig_event_id in event_ids {
+        let Some(&(ev_type, ev_data)) = objs.get(&orig_event_id) else {
+            continue;
+        };
+        if ev_type != 4 || ev_data.len() < 9 || ev_data[4] != 1 {
+            continue;
+        }
+        let Ok(action_bytes) = ev_data[5..9].try_into() else {
+            continue;
+        };
+        let orig_action_id = u32::from_le_bytes(action_bytes);
+        let Some(&(act_type, act_data)) = objs.get(&orig_action_id) else {
+            continue;
+        };
+        if act_type != 3 || act_data.len() < 18 || act_data[4..6] != 0x0403u16.to_le_bytes() {
+            continue;
+        }
+        let Ok(sound_bytes) = act_data[6..10].try_into() else {
+            continue;
+        };
+        let orig_sound_id = u32::from_le_bytes(sound_bytes);
+        let Some(&(snd_type, snd_data)) = objs.get(&orig_sound_id) else {
+            continue;
+        };
+        if snd_type != 2 || snd_data.len() < 17 || snd_data[8] > 2 {
+            continue;
+        }
+        let Ok(src_bytes) = snd_data[9..13].try_into() else {
+            continue;
+        };
+        let source_id = u32::from_le_bytes(src_bytes);
+        let (media, offsets) = if snd_data[8] == 0 {
+            (embedded_media, &embedded_map)
+        } else {
+            // Prefetched streams also need the full WEM, not the prefix in DATA.
+            (spck_stream, &stream_map)
+        };
+        let Some(&(wem_off, wem_sz)) = offsets.get(&source_id) else {
+            continue;
+        };
+        let Some(wem_end) = wem_off.checked_add(wem_sz) else {
+            continue;
+        };
+        if wem_end > media.len() || wem_sz == 0 {
+            continue;
+        }
+
+        let (media_id, media_len) = *media_offsets.entry(source_id).or_insert_with(|| {
+            let pad = (16 - (data_buf.len() % 16)) % 16;
+            data_buf.resize(data_buf.len() + pad, 0);
+            let rel_off = data_buf.len() as u32;
+            data_buf.extend_from_slice(&media[wem_off..wem_end]);
+            let len_u32 = wem_sz as u32;
+            let media_id = next_media_id;
+            next_media_id += 1;
+            didx_entries.push((media_id, rel_off, len_u32));
+            (media_id, len_u32)
+        });
+
+        let synth_sound_id = next_sound_id;
+        let synth_action_id = next_action_id;
+        let synth_event_id = next_event_id;
+        next_sound_id = next_sound_id.wrapping_add(1);
+        next_action_id = next_action_id.wrapping_add(1);
+        next_event_id = next_event_id.wrapping_add(1);
+
+        let mut new_snd = snd_data.to_vec();
+        new_snd[0..4].copy_from_slice(&synth_sound_id.to_le_bytes());
+        new_snd[8] = 0; // Use the full embedded WEM.
+        new_snd[9..13].copy_from_slice(&media_id.to_le_bytes());
+        new_snd[13..17].copy_from_slice(&media_len.to_le_bytes());
+        if scene && let Some((offset, bus)) = inherited_scene_bus(snd_data, &objs) {
+            new_snd[offset..offset + 4].copy_from_slice(&bus.to_le_bytes());
+        }
+
+        let mut new_act = act_data.to_vec();
+        new_act[0..4].copy_from_slice(&synth_action_id.to_le_bytes());
+        new_act[6..10].copy_from_slice(&synth_sound_id.to_le_bytes());
+        new_act[14..18].copy_from_slice(&synth_bank_id.to_le_bytes());
+
+        let mut new_ev = ev_data.to_vec();
+        new_ev[0..4].copy_from_slice(&synth_event_id.to_le_bytes());
+        new_ev[5..9].copy_from_slice(&synth_action_id.to_le_bytes());
+
+        hirc_items.push((2u8, new_snd));
+        hirc_items.push((3u8, new_act));
+        hirc_items.push((4u8, new_ev));
+        event_map.insert(orig_event_id, synth_event_id);
+    }
+
+    if event_map.is_empty() {
+        return None;
+    }
+
+    didx_entries.sort_unstable_by_key(|&(id, _, _)| id);
+
+    let mut new_bkhd = bkhd_src.to_vec();
+    new_bkhd[4..8].copy_from_slice(&synth_bank_id.to_le_bytes());
+    new_bkhd[8..12].copy_from_slice(&0u32.to_le_bytes()); // neutral/SFX langId
+
+    let mut didx = Vec::with_capacity(didx_entries.len() * 12);
+    for (sid, off, len) in didx_entries {
+        didx.extend_from_slice(&sid.to_le_bytes());
+        didx.extend_from_slice(&off.to_le_bytes());
+        didx.extend_from_slice(&len.to_le_bytes());
+    }
+
+    let mut hirc = Vec::with_capacity(4 + hirc_items.len() * 32);
+    hirc.extend_from_slice(&(hirc_items.len() as u32).to_le_bytes());
+    for (otype, data) in hirc_items {
+        hirc.push(otype);
+        hirc.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        hirc.extend_from_slice(&data);
+    }
+
+    let mut out = Vec::with_capacity(64 + didx.len() + data_buf.len() + hirc.len());
+    for (tag, body) in [
+        (b"BKHD", new_bkhd.as_slice()),
+        (b"DIDX", didx.as_slice()),
+        (b"DATA", data_buf.as_slice()),
+        (b"HIRC", hirc.as_slice()),
+    ] {
+        out.extend_from_slice(tag);
+        out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+        out.extend_from_slice(body);
+    }
+    Some((out, event_map))
 }
 
 /// Verified `(trigger_id, leon_event_id, ada_event_id)` mappings from `ch_cha0_voice.sbnk`
@@ -480,6 +916,17 @@ pub(super) struct ActionVoiceMethods {
 }
 
 impl ActionVoiceMethods {
+    pub(super) fn reset(&self, api: Api, state: &mut ActionVoiceState) {
+        let overridden = state.is_overridden();
+        let restored = state.restore_rows(api, self.event_id);
+        state.clear();
+        if overridden {
+            api.log_str(&format!(
+                "ActionVoice: restored {restored} voice trigger(s) and released action banks."
+            ));
+        }
+    }
+
     pub(super) fn resolve(api: Api) -> Option<Self> {
         let method = |ty, name, ret, params| api.method(ty, name, ret, params).ok();
         Some(Self {
@@ -536,18 +983,20 @@ struct AppliedVoice {
 #[derive(Default)]
 pub(crate) struct ActionVoiceState {
     applied: Option<AppliedVoice>,
-    owned_banks: HashMap<ActionVoicePreset, Vec<OwnedWwiseBank>>,
-    failed: Option<(usize, ActionVoicePreset)>,
+    owned_banks: HashMap<(ActionVoicePreset, String), Vec<OwnedWwiseBank>>,
+    replaced_banks: HashMap<(ActionVoicePreset, String), Vec<ReplacedGameBank>>,
+    failed: Option<(usize, ActionVoicePreset, ActionVoiceLanguage, String)>,
 }
 
 impl ActionVoiceState {
     pub(crate) fn is_overridden(&self) -> bool {
-        self.applied.is_some() || !self.owned_banks.is_empty()
+        self.applied.is_some() || !self.owned_banks.is_empty() || !self.replaced_banks.is_empty()
     }
 
-    pub(crate) fn clear(&mut self) {
+    fn clear(&mut self) {
         self.applied = None;
         self.owned_banks.clear();
+        self.replaced_banks.clear();
         self.failed = None;
     }
 
@@ -579,21 +1028,14 @@ impl Game {
         state: &mut super::GameState,
         base_player: Object,
         preset: ActionVoicePreset,
+        lang_override: ActionVoiceLanguage,
     ) {
         let Some(methods) = self.action_voice.as_ref() else {
             return;
         };
 
-        if preset == ActionVoicePreset::Original {
-            let restored = state.action_voice.restore_rows(api, methods.event_id);
-            let had_banks = !state.action_voice.owned_banks.is_empty();
-            state.action_voice.owned_banks.clear();
-            state.action_voice.failed = None;
-            if restored > 0 || had_banks {
-                api.log_str(&format!(
-                    "ActionVoice: restored {restored} voice trigger(s) to Original."
-                ));
-            }
+        if preset == ActionVoicePreset::Original && lang_override == ActionVoiceLanguage::Game {
+            methods.reset(api, &mut state.action_voice);
             return;
         }
 
@@ -609,10 +1051,7 @@ impl Game {
             .integer(methods.context_kind, active_target)
             .map(|k| k as u32);
         if kind != Some(LEON_KIND_ID) {
-            // Do not remap non-Leon characters (e.g. native playable Ada / Ashley).
-            if state.action_voice.applied.is_some() {
-                state.action_voice.restore_rows(api, methods.event_id);
-            }
+            methods.reset(api, &mut state.action_voice);
             return;
         }
 
@@ -630,32 +1069,68 @@ impl Game {
             return;
         }
 
+        let game_lang_id = methods
+            .resource_language
+            .and_then(|m| {
+                api.resource_manager_object()
+                    .and_then(|rm| api.integer(m, rm))
+            })
+            .unwrap_or(1);
+        let game_lang = language_suffix(game_lang_id);
+        let target_lang = lang_override.suffix().unwrap_or(game_lang);
+        let bank_key = (preset, target_lang.to_string());
+        let fail_key = (
+            container.addr(),
+            preset,
+            lang_override,
+            target_lang.to_string(),
+        );
+
         let container_addr = container.addr();
-        if state
+        let row_already_applied = state
             .action_voice
             .applied
             .as_ref()
-            .is_some_and(|a| a.container_addr == container_addr && a.preset == preset)
-        {
+            .is_some_and(|a| a.container_addr == container_addr && a.preset == preset);
+        let banks_already_applied = state.action_voice.owned_banks.contains_key(&bank_key)
+            || state.action_voice.replaced_banks.contains_key(&bank_key)
+            || (preset == ActionVoicePreset::Original && target_lang == game_lang);
+        if row_already_applied && banks_already_applied {
             return;
         }
-        if state.action_voice.failed == Some((container_addr, preset)) {
+        if state.action_voice.failed.as_ref() == Some(&fail_key) {
             return;
         }
 
-        // Switching preset or container: restore previous owned rows first.
+        // Switching preset or language: restore previous owned rows and release other banks first.
         if state.action_voice.applied.is_some() {
             state.action_voice.restore_rows(api, methods.event_id);
         }
 
-        // Unload owned Wwise banks for any other preset when switching presets.
-        state.action_voice.owned_banks.retain(|&p, _| p == preset);
+        state.action_voice.owned_banks.retain(|k, _| k == &bank_key);
+        state
+            .action_voice
+            .replaced_banks
+            .retain(|k, _| k == &bank_key);
 
-        // Load target Wwise soundbanks directly from RE4R PAKs via AK::SoundEngine::LoadBankMemoryCopy.
-        if !state.action_voice.owned_banks.contains_key(&preset) {
+        // If Original + Follow game after a language override, nothing left to load.
+        if preset == ActionVoicePreset::Original && target_lang == game_lang {
+            let had_banks = !state.action_voice.owned_banks.is_empty()
+                || !state.action_voice.replaced_banks.is_empty();
+            state.action_voice.failed = None;
+            if had_banks {
+                api.log_str("ActionVoice: restored Leon voice banks to game language.");
+            }
+            return;
+        }
+
+        // Load or replace target Wwise soundbanks directly from RE4R PAKs.
+        if !state.action_voice.owned_banks.contains_key(&bank_key)
+            && !state.action_voice.replaced_banks.contains_key(&bank_key)
+        {
             let Some(wwise) = methods.wwise_api else {
                 api.log(c"ActionVoice: Wwise LoadBankMemoryCopy/UnloadBank exports unavailable.");
-                state.action_voice.failed = Some((container_addr, preset));
+                state.action_voice.failed = Some(fail_key);
                 return;
             };
             let Some(game_dir) = std::env::current_exe()
@@ -663,62 +1138,114 @@ impl Game {
                 .and_then(|p| p.parent().map(Path::to_path_buf))
             else {
                 api.log(c"ActionVoice: failed to locate game directory.");
-                state.action_voice.failed = Some((container_addr, preset));
+                state.action_voice.failed = Some(fail_key);
                 return;
             };
-            let lang_id = methods
-                .resource_language
-                .and_then(|m| {
-                    api.resource_manager_object()
-                        .and_then(|rm| api.integer(m, rm))
-                })
-                .unwrap_or(1);
-            let lang = language_suffix(lang_id);
 
-            let mut loaded = Vec::new();
+            let replace_existing =
+                preset == ActionVoicePreset::Original || target_lang != game_lang;
+            let mut loaded_owned = Vec::new();
+            let mut loaded_replaced = Vec::new();
             for &stem in bank_stems_for(preset) {
-                let Some(bytes) = read_sbnk_from_game_paks(&game_dir, stem, lang) else {
+                let Some(bytes) = read_sbnk_from_game_paks(&game_dir, stem, target_lang) else {
                     api.log_str(&format!(
-                        "ActionVoice: failed to read {stem}.sbnk ({lang}) from game PAKs."
+                        "ActionVoice: failed to read {stem}.sbnk ({target_lang}) from game PAKs."
                     ));
-                    state.action_voice.failed = Some((container_addr, preset));
+                    state.action_voice.failed = Some(fail_key);
                     return;
                 };
                 let Ok(size) = u32::try_from(bytes.len()) else {
-                    state.action_voice.failed = Some((container_addr, preset));
+                    state.action_voice.failed = Some(fail_key);
                     return;
                 };
+                let header_bank_id = read_sbnk_bank_id(&bytes);
+
+                let mut unloaded_game_bank = false;
+                if preset == ActionVoicePreset::Original
+                    && let Some(bid) = header_bank_id
+                {
+                    let unload_res = unsafe { (wwise.unload_by_id)(bid, ptr::null()) };
+                    unloaded_game_bank = unload_res == AK_SUCCESS;
+                }
+
                 let mut bank_id: u32 = 0;
-                let ak_res =
+                let mut ak_res =
                     unsafe { (wwise.load_memory_copy)(bytes.as_ptr().cast(), size, &mut bank_id) };
+
+                if ak_res == AK_BANK_ALREADY_LOADED
+                    && replace_existing
+                    && let Some(bid) = header_bank_id
+                {
+                    let unload_res = unsafe { (wwise.unload_by_id)(bid, ptr::null()) };
+                    if unload_res == AK_SUCCESS {
+                        unloaded_game_bank = true;
+                        bank_id = 0;
+                        ak_res = unsafe {
+                            (wwise.load_memory_copy)(bytes.as_ptr().cast(), size, &mut bank_id)
+                        };
+                    }
+                }
+
                 if ak_res == AK_SUCCESS {
-                    loaded.push(OwnedWwiseBank {
-                        bank_id,
-                        unload: wwise.unload_by_id,
-                    });
+                    if unloaded_game_bank {
+                        loaded_replaced.push(ReplacedGameBank {
+                            bank_id,
+                            original_lang: game_lang.to_string(),
+                            stem,
+                            game_dir: game_dir.clone(),
+                            load_memory_copy: wwise.load_memory_copy,
+                            unload: wwise.unload_by_id,
+                        });
+                    } else {
+                        loaded_owned.push(OwnedWwiseBank {
+                            bank_id,
+                            unload: wwise.unload_by_id,
+                        });
+                    }
                 } else if ak_res == AK_BANK_ALREADY_LOADED {
-                    // Already owned by the game (e.g. partner Ashley in scene); do not unload it.
+                    // Already owned by the game in the same language (e.g. partner Ashley); leave it alone.
                 } else {
                     api.log_str(&format!(
-                        "ActionVoice: AK::LoadBankMemoryCopy failed for {stem} (AKRESULT={ak_res})."
+                        "ActionVoice: AK::LoadBankMemoryCopy failed for {stem} ({target_lang}, AKRESULT={ak_res})."
                     ));
-                    state.action_voice.failed = Some((container_addr, preset));
+                    state.action_voice.failed = Some(fail_key);
                     return;
                 }
             }
-            state.action_voice.owned_banks.insert(preset, loaded);
+            if !loaded_owned.is_empty() {
+                state
+                    .action_voice
+                    .owned_banks
+                    .insert(bank_key.clone(), loaded_owned);
+            }
+            if !loaded_replaced.is_empty() {
+                state
+                    .action_voice
+                    .replaced_banks
+                    .insert(bank_key.clone(), loaded_replaced);
+            }
+        }
+
+        if preset == ActionVoicePreset::Original {
+            state.action_voice.applied = Some(AppliedVoice {
+                container_addr,
+                preset,
+                remapped: Vec::new(),
+            });
+            state.action_voice.failed = None;
+            return;
         }
 
         let Some(groups) = api.object_field(methods.all_groups, container) else {
-            state.action_voice.failed = Some((container_addr, preset));
+            state.action_voice.failed = Some(fail_key);
             return;
         };
         let Some(group_count) = api.integer(methods.group_count, groups) else {
-            state.action_voice.failed = Some((container_addr, preset));
+            state.action_voice.failed = Some(fail_key);
             return;
         };
         if !(0..=MAX_GROUPS).contains(&group_count) {
-            state.action_voice.failed = Some((container_addr, preset));
+            state.action_voice.failed = Some(fail_key);
             return;
         }
 
@@ -786,7 +1313,7 @@ impl Game {
         }
 
         if remapped.is_empty() {
-            state.action_voice.failed = Some((container_addr, preset));
+            state.action_voice.failed = Some(fail_key);
             api.log_str(&format!(
                 "ActionVoice: no matching Leon voice triggers found for {}.",
                 preset.label()
@@ -798,8 +1325,13 @@ impl Game {
         let bank_count = state
             .action_voice
             .owned_banks
-            .get(&preset)
-            .map_or(0, Vec::len);
+            .get(&bank_key)
+            .map_or(0, Vec::len)
+            + state
+                .action_voice
+                .replaced_banks
+                .get(&bank_key)
+                .map_or(0, Vec::len);
         state.action_voice.applied = Some(AppliedVoice {
             container_addr,
             preset,
@@ -807,7 +1339,7 @@ impl Game {
         });
         state.action_voice.failed = None;
         api.log_str(&format!(
-            "ActionVoice: remapped {count} Leon voice trigger(s) to {} ({bank_count} Wwise bank(s) loaded).",
+            "ActionVoice: remapped {count} Leon voice trigger(s) to {} [{target_lang}] ({bank_count} Wwise bank(s)).",
             preset.label()
         ));
     }
@@ -902,5 +1434,123 @@ mod tests {
         assert_eq!(language_suffix(1), "en");
         assert_eq!(language_suffix(13), "zhcn");
         assert_eq!(language_suffix(99), "en");
+    }
+
+    #[test]
+    fn bkhd_bank_id_and_language_override_suffixes() {
+        let mut bkhd = [0u8; 20];
+        bkhd[0..4].copy_from_slice(b"BKHD");
+        bkhd[12..16].copy_from_slice(&0x891e_72b7u32.to_le_bytes());
+        assert_eq!(read_sbnk_bank_id(&bkhd), Some(0x891e_72b7));
+        assert_eq!(read_sbnk_bank_id(b"XXXX0123456789012345"), None);
+        assert_eq!(read_sbnk_bank_id(b"BKHD"), None);
+        assert_eq!(ActionVoiceLanguage::Game.suffix(), None);
+        assert_eq!(ActionVoiceLanguage::ZhCn.suffix(), Some("zhcn"));
+        assert_eq!(ActionVoiceLanguage::Ja.suffix(), Some("ja"));
+        assert_eq!(ActionVoiceLanguage::En.suffix(), Some("en"));
+    }
+
+    #[test]
+    fn batch_dialogue_bank_synthesis_remaps_events_and_dedups_media() {
+        // Minimal AKPK index with 1 stream entry (id=42, blk=1, size=4, start=0).
+        let mut spck_idx = Vec::new();
+        spck_idx.extend_from_slice(b"AKPK");
+        spck_idx.extend_from_slice(&0u32.to_le_bytes()); // header size
+        spck_idx.extend_from_slice(&1u32.to_le_bytes()); // version
+        spck_idx.extend_from_slice(&0u32.to_le_bytes()); // lang map size
+        spck_idx.extend_from_slice(&0u32.to_le_bytes()); // bank table size
+        spck_idx.extend_from_slice(&0u32.to_le_bytes()); // stream table size
+        spck_idx.extend_from_slice(&0u32.to_le_bytes()); // externals size
+        spck_idx.extend_from_slice(&1u32.to_le_bytes()); // stream count
+        for v in [42u32, 1, 4, 0, 1] {
+            spck_idx.extend_from_slice(&v.to_le_bytes());
+        }
+        let spck_stream = b"RIFF".to_vec();
+
+        // Minimal v140 BKHD + HIRC with 2 events sharing sourceId=42.
+        let mut bkhd = [0u8; 24];
+        bkhd[0..4].copy_from_slice(&140u32.to_le_bytes());
+        bkhd[4..8].copy_from_slice(&0x1111_2222u32.to_le_bytes());
+        bkhd[8..12].copy_from_slice(&0x3333_4444u32.to_le_bytes());
+
+        let mut hirc = Vec::new();
+        hirc.extend_from_slice(&6u32.to_le_bytes());
+        for (ev_id, act_id, snd_id) in [(100u32, 200u32, 300u32), (101u32, 201u32, 301u32)] {
+            let mut snd = [0u8; 17];
+            snd[0..4].copy_from_slice(&snd_id.to_le_bytes());
+            snd[8] = if ev_id == 100 { 2 } else { 1 }; // streamed and prefetched
+            snd[9..13].copy_from_slice(&42u32.to_le_bytes());
+            hirc.push(2);
+            hirc.extend_from_slice(&(snd.len() as u32).to_le_bytes());
+            hirc.extend_from_slice(&snd);
+
+            let mut act = [0u8; 18];
+            act[0..4].copy_from_slice(&act_id.to_le_bytes());
+            act[4..6].copy_from_slice(&0x0403u16.to_le_bytes());
+            act[6..10].copy_from_slice(&snd_id.to_le_bytes());
+            act[14..18].copy_from_slice(&0x1111_2222u32.to_le_bytes());
+            hirc.push(3);
+            hirc.extend_from_slice(&(act.len() as u32).to_le_bytes());
+            hirc.extend_from_slice(&act);
+
+            let mut ev = [0u8; 9];
+            ev[0..4].copy_from_slice(&ev_id.to_le_bytes());
+            ev[4] = 1;
+            ev[5..9].copy_from_slice(&act_id.to_le_bytes());
+            hirc.push(4);
+            hirc.extend_from_slice(&(ev.len() as u32).to_le_bytes());
+            hirc.extend_from_slice(&ev);
+        }
+
+        let mut bnk = Vec::new();
+        for (tag, body) in [(b"BKHD", bkhd.as_slice()), (b"HIRC", hirc.as_slice())] {
+            bnk.extend_from_slice(tag);
+            bnk.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            bnk.extend_from_slice(body);
+        }
+
+        let (out, map) =
+            build_in_memory_dialogue_pack_bank(&bnk, &spck_idx, &spck_stream, 0x7f20_0000)
+                .expect("should synthesize batch bank");
+        assert_eq!(map.len(), 2);
+        assert!(map.contains_key(&100) && map.contains_key(&101));
+        assert_eq!(&out[0..4], b"BKHD");
+        // Check DIDX has exactly 1 deduplicated entry (12 bytes).
+        let bkhd_len = u32::from_le_bytes(out[4..8].try_into().unwrap()) as usize;
+        let didx_off = 8 + bkhd_len;
+        assert_eq!(&out[didx_off..didx_off + 4], b"DIDX");
+        assert_eq!(
+            u32::from_le_bytes(out[didx_off + 4..didx_off + 8].try_into().unwrap()),
+            12
+        );
+
+        // Scene banks can contain embedded tracks. Keep only the event assigned to the actor.
+        let selected = map[&101];
+        let (embedded, selected_map) =
+            build_dialogue_bank(&out, &[], &[], 0x1000_0000, true, |id| id == selected).unwrap();
+        assert_eq!(selected_map.len(), 1);
+        assert!(selected_map.contains_key(&selected));
+        let data_off = didx_off + 8 + 12;
+        assert_eq!(&embedded[data_off..data_off + 12], b"DATA\x04\0\0\0RIFF");
+    }
+
+    #[test]
+    fn scene_sound_inherits_the_output_bus_through_actor_mixers() {
+        let mut sound = [0u8; 31];
+        sound[4] = 1; // Codec source.
+        sound[27..31].copy_from_slice(&10u32.to_le_bytes());
+
+        let mut parent = [0u8; 17];
+        parent[13..17].copy_from_slice(&20u32.to_le_bytes());
+
+        let mut ancestor = [0u8; 31];
+        ancestor[5] = 1; // Effect count, followed by the bypass byte and a seven-byte entry.
+        ancestor[15] = 1; // Metadata count, followed by a six-byte entry.
+        ancestor[23..27].copy_from_slice(&123u32.to_le_bytes());
+
+        let objects = HashMap::from([(10, (7, parent.as_slice())), (20, (7, ancestor.as_slice()))]);
+        assert_eq!(inherited_scene_bus(&sound, &objects), Some((23, 123)));
+        sound[23..27].copy_from_slice(&456u32.to_le_bytes());
+        assert_eq!(inherited_scene_bus(&sound, &objects), None);
     }
 }

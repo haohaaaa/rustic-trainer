@@ -143,7 +143,59 @@ pub(super) fn draw_progression_card(
 
         ui.separator();
 
-        // 4. Dynamic Difficulty (Game Rank / DA)
+        // 4. Dynamic AI & Difficulty (Game Rank / DA, Las Plagas, Attack Cooldown)
+        ui.add_enabled_ui(interactive, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(hl(ui, "Dynamic AI & Difficulty"));
+                if ui.small_button("Chill").clicked() {
+                    state.cheats.lock_game_rank = true;
+                    state.cheats.target_game_rank = MIN_GAME_RANK;
+                    state.cheats.plagas_mode = crate::config::PlagasMode::Never;
+                    state.cheats.unlimited_plagas = false;
+                    state.cheats.enemy_attack_cooldown_scale = 2.5;
+                }
+                if ui.small_button("Vanilla").clicked() {
+                    state.cheats.lock_game_rank = false;
+                    state.cheats.plagas_mode = crate::config::PlagasMode::Default;
+                    state.cheats.unlimited_plagas = false;
+                    state.cheats.enemy_attack_cooldown_scale = 1.0;
+                }
+                if ui.small_button("Nightmare").clicked() {
+                    state.cheats.lock_game_rank = true;
+                    state.cheats.target_game_rank = MAX_GAME_RANK;
+                    state.cheats.plagas_mode = crate::config::PlagasMode::Always;
+                    state.cheats.unlimited_plagas = true;
+                    state.cheats.enemy_attack_cooldown_scale = 0.25;
+                }
+            });
+            ui.add_space(3.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(hl(ui, "Las Plagas:"));
+                for mode in crate::config::PlagasMode::ALL {
+                    if ui
+                        .selectable_label(state.cheats.plagas_mode == mode, mode.label())
+                        .clicked()
+                    {
+                        state.cheats.plagas_mode = mode;
+                    }
+                }
+                ui.checkbox(&mut state.cheats.unlimited_plagas, "No limit");
+            });
+            ui.add_space(3.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(hl(ui, "Attack CD:"));
+                ui.add(
+                    Slider::new(&mut state.cheats.enemy_attack_cooldown_scale, 0.0..=4.0)
+                        .step_by(0.05)
+                        .suffix("x")
+                        .themed(),
+                )
+                .on_hover_text(
+                    "Scale enemy post-hit and sign-action no-attack cooldowns (0.0x = relentless, 1.0x = vanilla, 2.5x+ = relaxed).",
+                );
+            });
+        });
+        ui.add_space(3.0);
         ui.add_enabled_ui(interactive && caps.game_rank, |ui| {
             ui.horizontal_wrapped(|ui| {
                 let rank_text = snapshot
@@ -278,6 +330,20 @@ pub(super) fn draw_utilities_card(
                 egui::Checkbox::new(
                     &mut state.cheats.auto_skip_cutscenes,
                     hl(ui, "Auto-skip cutscenes"),
+                ),
+            );
+            let skip_comms_enabled = interactive && caps.skip_comms;
+            if ui
+                .add_enabled(skip_comms_enabled, egui::Button::new(hl(ui, "Skip comms")))
+                .clicked()
+            {
+                state.actions.skip_comms_now = true;
+            }
+            ui.add_enabled(
+                skip_comms_enabled,
+                egui::Checkbox::new(
+                    &mut state.cheats.auto_skip_comms,
+                    hl(ui, "Auto-skip comms"),
                 ),
             );
             ui.separator();
@@ -597,7 +663,7 @@ pub(super) fn draw_camera_card(
     interactive: bool,
 ) {
     let caps = snapshot.capabilities;
-    World.card(ui, "CAMERA (FOV, OFFSET & FREE CAM)", |ui| {
+    World.card(ui, "CAMERA (FOV, OFFSET & LASER)", |ui| {
         ui.add_enabled_ui(interactive && caps.laser_beam, |ui| {
             ui.checkbox(&mut state.cheats.laser_beam, hl(ui, "Laser beam"));
             if state.cheats.laser_beam {
@@ -790,10 +856,17 @@ pub(super) fn draw_camera_card(
                 });
             });
         });
+    });
+}
 
-        ui.separator();
-
-        // 3. Free Camera
+pub(super) fn draw_free_cam_card(
+    ui: &mut Ui,
+    state: &mut UiState<'_>,
+    snapshot: Snapshot,
+    interactive: bool,
+) {
+    let caps = snapshot.capabilities;
+    World.card(ui, "FREE CAMERA", |ui| {
         ui.add_enabled_ui(interactive && caps.free_cam, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.checkbox(&mut state.cheats.free_cam, hl(ui, "Free Camera"));
@@ -1202,7 +1275,11 @@ pub(super) fn draw_lighting_card(
             let can_spawn = count < MAX_STUDIO_LIGHTS;
             ui.horizontal_wrapped(|ui| {
                 ui.label(
-                    RichText::new(format!("Studio Lights ({count}/{MAX_STUDIO_LIGHTS})")).strong(),
+                    super::hl_alias(
+                        ui,
+                        &format!("Studio Lights ({count}/{MAX_STUDIO_LIGHTS})"),
+                        &["spawn", "place", "add light", "create light"],
+                    ),
                 );
                 if ui
                     .add_enabled(can_spawn, egui::Button::new("+ Point (Cam)"))

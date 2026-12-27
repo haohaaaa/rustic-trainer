@@ -50,6 +50,10 @@ Use **Trainer log level** on the Debug tab to control structured logs. Start a n
 
 ```powershell
 pnpm --silent debug --json logs 100 --since 23
+pnpm --silent debug logs 80 --grep ActionVoice
+pnpm --silent debug logs 120 --reframework --grep DialogueVoice
+pnpm smoke                    # status -> pnpm dev -> snapshot -> read-only probe -> error log check
+pnpm smoke --no-dev           # verify running Core without rebuilding
 pnpm --silent debug --json crash
 pnpm --silent debug --json crash --file '<crash_report_path>'
 pnpm --silent debug --json --trace lua --file .\probe.lua
@@ -122,7 +126,20 @@ uv tool install frida-tools
 dotnet tool install -g ilspycmd
 ```
 
-To build and install `rz-ghidra` from source for Scoop's `rizin` (no Java required; adjust the `rizin` version path if updated):
+To install prebuilt `rz-ghidra` on Windows **without compiling or installing Java**, download the official `Cutter` release built on the same Rizin version (e.g. `Cutter v2.5.0` for `Rizin 0.9.1`) and copy these files into your Scoop Rizin directory:
+
+- `lib\rizin\plugins\core_ghidra.dll` → `~\scoop\apps\rizin\current\lib\rizin\plugins\`
+- `lib\rizin\plugins\rz_ghidra_sleigh\` → `~\scoop\apps\rizin\current\lib\rizin\plugins\`
+- `z.dll` → `~\scoop\apps\rizin\current\bin\`
+
+Then set the user environment variable `SLEIGHHOME` so `pdgs` / `pdg` / `pdgj` can locate Sleigh language definitions (including when invoked via REA's `execute_rizin_command`):
+
+```powershell
+[Environment]::SetEnvironmentVariable("SLEIGHHOME", "$env:USERPROFILE\scoop\apps\rizin\current\lib\rizin\plugins\rz_ghidra_sleigh", "User")
+rizin -q -c 'pdgs' | Select-String 'x86:LE:64:default'
+```
+
+Alternatively, to build and install `rz-ghidra` from source for Scoop's `rizin` (no Java required; adjust the `rizin` version path if updated):
 
 ```powershell
 git clone --recursive https://github.com/rizinorg/rz-ghidra.git
@@ -152,7 +169,19 @@ Use `screenshot` for the game frame, or `screenshot --ui` to include the Trainer
 
 ## SDK exports
 
-从 REFramework → **DeveloperTools → Object Explorer** 查看当前版本，或用 **Dump SDK** 和 **Dump il2cpp json Only** 生成导出。结合类、重载、静态或实例调用、参数和返回值核对签名。导出位置和本地参考仓库见 [SDK 与本地检出](re4r-debug-REFERENCE.md#sdk-与本地检出)。
+从 REFramework → **DeveloperTools → Object Explorer** 查看当前版本，或用 **Dump SDK** 和 **Dump il2cpp json Only** 生成导出。结合类、重载、静态或实例调用、参数和返回值核对签名。
+
+导出的文件可复制到仓库根目录 `temp/` 下供本地检索（已被 `.gitignore` 忽略，无需提交）：
+
+- `temp/il2cpp_dump.json`（完整 TDB / IL2CPP JSON）
+- `temp/sdk_ida/`（`chainsaw/`、`via/`、`share/` 等 C++ 头文件）
+- `temp/Enums_Internal.hpp`（枚举定义与数值）
+
+```powershell
+Test-Path temp/il2cpp_dump.json, temp/sdk_ida, temp/Enums_Internal.hpp
+```
+
+导出位置和本地参考仓库见 [SDK 与本地检出](re4r-debug-REFERENCE.md#sdk-与本地检出)。
 
 ## REA
 

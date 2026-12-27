@@ -75,4 +75,4 @@ The JSON-RPC methods are `ui.show`, `ui.hide`, `ui.tree`, `ui.click` with `snaps
 
 - Verify required Debug access, request framing and currently advertised capabilities. Check Lua success, reported failure, follow-up state and saved job readback.
 - Verify UI visibility, fresh snapshots, invalidation after an action or hide, unsupported actions and value types, deadline outcomes and frame limits. After an unknown outcome, inspect the current state before retrying.
-- Verify log cursor changes across generations, offline crash and trace reads, truncation handling and screenshot inclusion of the overlay. See [recorded verification](runtime-verification-VERIFICATION.md#native-debugging-and-ui-inspection) and [remaining in-game coverage](rustic-trainer-ROADMAP.md#待扩展的实机验证).
+- Verify log cursor changes across generations, offline crash and trace reads, truncation handling and screenshot inclusion of the overlay. See [recorded verification](overlay-debug-VERIFICATION.md#native-debugging-and-ui-inspection) and [remaining in-game coverage](rustic-trainer-ROADMAP.md#待扩展的实机验证).

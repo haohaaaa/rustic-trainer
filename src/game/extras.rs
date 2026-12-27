@@ -23,6 +23,10 @@ const SHOP_PRICE_SETTING: &CStr = c"chainsaw.gui.shop.ItemPriceSetting";
 const CONTEXT_ID: &CStr = c"chainsaw.ContextID";
 const SHOOTING_GALLERY_CTRL: &CStr = c"chainsaw.ShootingGallery2Controller";
 const GAME_LOAD_REQUEST_ARGS: &CStr = c"share.GameLoadRequestArgs";
+const MAIN_MODE_MANAGER: &CStr = c"share.MainModeManager";
+const GAME_STATE_CLEANUP: &CStr = c"chainsaw.GameStateInGameCleanup";
+const GAME_STATE_CLEANUP_ARG: &CStr = c"chainsaw.GameStateInGameCleanup.Argument";
+const GAME_STATE_SETUP: &CStr = c"chainsaw.GameStateIngameSetup";
 const ATTACHE_CASE_SIZE_XXL: i32 = 4;
 
 /// All 37 native RE4R Charm `chainsaw.ItemID` values verified from live TDB.
@@ -77,6 +81,10 @@ pub(super) struct ExtrasMethods {
     item_set_count: Option<Method>,
     load_args_ctor: Option<Method>,
     sdm_request_load_game: Option<Method>,
+    mmm_request_change_state: Option<Method>,
+    cleanup_arg_ctor: Option<Method>,
+    cleanup_arg_next_state: Option<Field>,
+    cleanup_arg_reset: Option<Field>,
 }
 
 impl ExtrasMethods {
@@ -170,6 +178,23 @@ impl ExtrasMethods {
                     2,
                 )
                 .ok(),
+            mmm_request_change_state: api
+                .method(
+                    MAIN_MODE_MANAGER,
+                    c"requestToChangeGameState(System.Type, share.GameStateArgument)",
+                    c"System.Void",
+                    2,
+                )
+                .ok(),
+            cleanup_arg_ctor: api
+                .method(GAME_STATE_CLEANUP_ARG, c".ctor", c"System.Void", 0)
+                .ok(),
+            cleanup_arg_next_state: api.field(
+                GAME_STATE_CLEANUP_ARG,
+                c"NextState",
+                c"System.Type",
+            ),
+            cleanup_arg_reset: api.field(GAME_STATE_CLEANUP_ARG, c"Reset", c"System.Boolean"),
         }
     }
 }
@@ -394,6 +419,32 @@ impl Game {
         }
         // Slot 0 is RE4R's AutoSave / latest checkpoint slot.
         let _ = api.call_i32_object(load_m, sdm, 0, args);
-        api.log(c"Misc: requested checkpoint reload (AutoSave slot 0).");
+        let (
+            Some(change_state),
+            Some(mmm),
+            Some(cleanup_ty),
+            Some(setup_ty),
+            Some(cleanup_arg),
+        ) = (
+            self.extras.mmm_request_change_state,
+            api.singleton(MAIN_MODE_MANAGER),
+            api.runtime_type(GAME_STATE_CLEANUP),
+            api.runtime_type(GAME_STATE_SETUP),
+            api.create_instance(GAME_STATE_CLEANUP_ARG),
+        ) else {
+            api.log(c"ReloadCheckpoint: loaded slot 0 data, but scene transition API was unavailable.");
+            return;
+        };
+        if let Some(ctor) = self.extras.cleanup_arg_ctor {
+            let _ = api.call_void(ctor, cleanup_arg);
+        }
+        if let Some(f) = self.extras.cleanup_arg_next_state {
+            let _ = api.set_object_field(f, cleanup_arg, setup_ty);
+        }
+        if let Some(f) = self.extras.cleanup_arg_reset {
+            let _ = api.set_bool_field(f, cleanup_arg, false);
+        }
+        let _ = api.call_object_object(change_state, mmm, cleanup_ty, cleanup_arg);
+        api.log(c"Misc: requested checkpoint reload (AutoSave slot 0 -> GameStateInGameCleanup).");
     }
 }

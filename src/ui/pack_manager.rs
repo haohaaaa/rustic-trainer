@@ -88,22 +88,25 @@ pub(super) fn draw_tab(ui: &mut Ui, state: &mut UiState<'_>, interactive: bool) 
         ),
     ];
     let page_id = ui.scope_id().with("pack_page");
-    let mut page: Option<PackPage> = pages
-        .iter()
-        .find(|(_, _, enabled)| *enabled)
-        .map(|(first, _, _)| {
-            ui.data(|data| data.get_temp(page_id))
-                .filter(|current| {
-                    pages
-                        .iter()
-                        .any(|(page, _, enabled)| current == page && *enabled)
-                })
-                .unwrap_or(*first)
-        });
+    let mut page: Option<PackPage> =
+        pages
+            .iter()
+            .find(|(_, _, enabled)| *enabled)
+            .map(|(first, _, _)| {
+                ui.data(|data| data.get_temp(page_id))
+                    .filter(|current| {
+                        pages
+                            .iter()
+                            .any(|(page, _, enabled)| current == page && *enabled)
+                    })
+                    .unwrap_or(*first)
+            });
 
     let wearer_id = ui.scope_id().with("pack_wearer");
     let sticky_id = ui.scope_id().with("packs_sticky_restore");
-    let sticky_visible = ui.data(|data| data.get_temp::<bool>(sticky_id)).unwrap_or(false);
+    let sticky_visible = ui
+        .data(|data| data.get_temp::<bool>(sticky_id))
+        .unwrap_or(false);
     let sticky_target = selected_wearer(
         ui,
         wearer_id,
@@ -172,7 +175,8 @@ pub(super) fn draw_tab(ui: &mut Ui, state: &mut UiState<'_>, interactive: bool) 
         ui.add_space(5.0);
 
         if *active_page == PackPage::Resources {
-            let needle = draw_pack_search(ui, "resource_search", &i18n::t(ui, "Search resource mods"));
+            let needle =
+                draw_pack_search(ui, "resource_search", &i18n::t(ui, "Search resource mods"));
             draw_overlay_packs(ui, state, view, interactive, &needle);
             return None;
         }
@@ -374,13 +378,7 @@ fn draw_pack_search(ui: &mut Ui, key: &'static str, label: &str) -> String {
     needle
 }
 
-fn selected_wearer(
-    ui: &Ui,
-    id: Id,
-    view: &PackView,
-    player: bool,
-    partner: bool,
-) -> OutfitTarget {
+fn selected_wearer(ui: &Ui, id: Id, view: &PackView, player: bool, partner: bool) -> OutfitTarget {
     match (player, partner) {
         (true, false) => OutfitTarget::Player,
         (false, true) => OutfitTarget::Partner,
@@ -394,10 +392,7 @@ fn selected_wearer(
     }
 }
 
-fn outfit_status(
-    view: &PackView,
-    target: OutfitTarget,
-) -> (Option<&String>, bool, usize) {
+fn outfit_status(view: &PackView, target: OutfitTarget) -> (Option<&String>, bool, usize) {
     let active = view.active_outfits.get(&target);
     let pending = view.restore_pending.contains(&target);
     let patched = view
@@ -426,12 +421,18 @@ fn draw_outfit_status(
     } else if pending {
         ui.strong(i18n::t(ui, "Restore required"));
     } else if target == OutfitTarget::Partner && !view.partner_available {
-        ui.weak(i18n::t(ui, "Bring a partner into the scene to equip an outfit."));
+        ui.weak(i18n::t(
+            ui,
+            "Bring a partner into the scene to equip an outfit.",
+        ));
     } else if patched == 0 {
         ui.weak(i18n::t(ui, "No pack outfit equipped"));
     }
     if patched > 0 {
-        ui.strong(i18n::part_replacements_active(&i18n::lang_code(ui), patched));
+        ui.strong(i18n::part_replacements_active(
+            &i18n::lang_code(ui),
+            patched,
+        ));
     }
 }
 
@@ -1687,13 +1688,11 @@ fn draw_pack_controls(
                     }
                     let ready = interactive
                         && !view.busy
-                        && apply_part
-                            .as_ref()
-                            .is_some_and(|(target, _)| {
-                                *target == OutfitTarget::Player || view.partner_available
-                            });
-                    let option_enabled = enabled
-                        && (issue.is_none() || (active && group.mode == GroupMode::Multi));
+                        && apply_part.as_ref().is_some_and(|(target, _)| {
+                            *target == OutfitTarget::Player || view.partner_available
+                        });
+                    let option_enabled =
+                        enabled && (issue.is_none() || (active && group.mode == GroupMode::Multi));
                     if fill_width && (apply_part.is_some() || has_images) {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if let Some((target, reference)) = apply_part {

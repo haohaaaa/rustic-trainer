@@ -679,6 +679,156 @@ impl ActionVoicePreset {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActionVoiceLanguage {
+    #[default]
+    Game,
+    En,
+    Ja,
+    ZhCn,
+    Fr,
+    It,
+    De,
+    Es,
+    Ru,
+    PtBr,
+}
+
+impl ActionVoiceLanguage {
+    pub const ALL: [Self; 10] = [
+        Self::Game,
+        Self::En,
+        Self::Ja,
+        Self::ZhCn,
+        Self::Fr,
+        Self::It,
+        Self::De,
+        Self::Es,
+        Self::Ru,
+        Self::PtBr,
+    ];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Game => "Follow game",
+            Self::En => "English",
+            Self::Ja => "日本語",
+            Self::ZhCn => "简体中文",
+            Self::Fr => "Français",
+            Self::It => "Italiano",
+            Self::De => "Deutsch",
+            Self::Es => "Español",
+            Self::Ru => "Русский",
+            Self::PtBr => "Português (BR)",
+        }
+    }
+
+    pub const fn suffix(self) -> Option<&'static str> {
+        match self {
+            Self::Game => None,
+            Self::En => Some("en"),
+            Self::Ja => Some("ja"),
+            Self::ZhCn => Some("zhcn"),
+            Self::Fr => Some("fr"),
+            Self::It => Some("it"),
+            Self::De => Some("de"),
+            Self::Es => Some("es"),
+            Self::Ru => Some("ru"),
+            Self::PtBr => Some("ptbr"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CharacterVoiceLanguages {
+    pub leon: ActionVoiceLanguage,
+    pub ashley: ActionVoiceLanguage,
+    pub ada: ActionVoiceLanguage,
+    pub luis: ActionVoiceLanguage,
+}
+
+#[cfg(test)]
+#[test]
+fn character_voice_languages_migrate_leon_and_round_trip_independently() {
+    let legacy = r#"{"cheats":{"action_voice_language":"zh_cn"}}"#;
+    let mut config = TrainerConfig::from_json_str(legacy).unwrap();
+    assert_eq!(
+        config.cheats.character_voice_languages,
+        CharacterVoiceLanguages {
+            leon: ActionVoiceLanguage::ZhCn,
+            ..Default::default()
+        }
+    );
+    config.cheats.character_voice_languages.ashley = ActionVoiceLanguage::Ja;
+    config.cheats.character_voice_languages.luis = ActionVoiceLanguage::Fr;
+    let saved = config.to_json_pretty().unwrap();
+    assert!(!saved.contains("action_voice_language"));
+    assert_eq!(
+        TrainerConfig::from_json_str(&saved)
+            .unwrap()
+            .cheats
+            .character_voice_languages,
+        config.cheats.character_voice_languages
+    );
+}
+
+impl CharacterVoiceLanguages {
+    pub fn contains(self, language: ActionVoiceLanguage) -> bool {
+        [self.leon, self.ashley, self.ada, self.luis].contains(&language)
+    }
+
+    pub const fn action_language(self, preset: ActionVoicePreset) -> ActionVoiceLanguage {
+        match preset {
+            ActionVoicePreset::Original => self.leon,
+            ActionVoicePreset::Ada => self.ada,
+            ActionVoicePreset::Ashley => self.ashley,
+        }
+    }
+}
+
+fn deserialize_voice_languages<'de, D>(deserializer: D) -> Result<CharacterVoiceLanguages, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum SavedLanguages {
+        Characters(CharacterVoiceLanguages),
+        Legacy(ActionVoiceLanguage),
+    }
+
+    Ok(match SavedLanguages::deserialize(deserializer)? {
+        SavedLanguages::Characters(languages) => languages,
+        SavedLanguages::Legacy(leon) => CharacterVoiceLanguages {
+            leon,
+            ..Default::default()
+        },
+    })
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlagasMode {
+    #[default]
+    Default,
+    Never,
+    Always,
+}
+
+impl PlagasMode {
+    pub const ALL: [Self; 3] = [Self::Default, Self::Never, Self::Always];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Default => "Default",
+            Self::Never => "Never",
+            Self::Always => "Always",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CenterMarker {
@@ -721,8 +871,12 @@ pub struct CheatSettings {
     pub lock_save_count_zero: bool,
     pub lock_game_rank: bool,
     pub target_game_rank: i32,
+    pub plagas_mode: PlagasMode,
+    pub unlimited_plagas: bool,
+    pub enemy_attack_cooldown_scale: f32,
     pub auto_save_on_pro: bool,
     pub auto_skip_cutscenes: bool,
+    pub auto_skip_comms: bool,
     pub flashlight: FlashlightMode,
     pub hide_ui: bool,
     pub blackout_pause_menu: bool,
@@ -853,6 +1007,12 @@ pub struct CheatSettings {
     pub(crate) body_shapes: BodyShapes,
     pub motion_bank_preset: MotionBankPreset,
     pub action_voice_preset: ActionVoicePreset,
+    #[serde(
+        default,
+        alias = "action_voice_language",
+        deserialize_with = "deserialize_voice_languages"
+    )]
+    pub character_voice_languages: CharacterVoiceLanguages,
     pub weapon_damage_multiplier: f32,
     pub magazine_multiplier: f32,
     pub infinite_penetration: bool,
@@ -885,8 +1045,12 @@ impl Default for CheatSettings {
             lock_save_count_zero: false,
             lock_game_rank: false,
             target_game_rank: DEFAULT_GAME_RANK,
+            plagas_mode: PlagasMode::Default,
+            unlimited_plagas: false,
+            enemy_attack_cooldown_scale: 1.0,
             auto_save_on_pro: false,
             auto_skip_cutscenes: false,
+            auto_skip_comms: false,
             flashlight: FlashlightMode::Auto,
             hide_ui: false,
             blackout_pause_menu: false,
@@ -996,6 +1160,7 @@ impl Default for CheatSettings {
             body_shapes: BodyShapes::default(),
             motion_bank_preset: MotionBankPreset::Original,
             action_voice_preset: ActionVoicePreset::Original,
+            character_voice_languages: CharacterVoiceLanguages::default(),
             weapon_damage_multiplier: DEFAULT_WEAPON_RATE,
             magazine_multiplier: DEFAULT_WEAPON_RATE,
             infinite_penetration: false,
@@ -1342,6 +1507,11 @@ impl CheatSettings {
     pub fn any_enabled(&self) -> bool {
         self.keep_health_full
             || self.body_shapes.has_adjustments()
+            || self.action_voice_preset != ActionVoicePreset::Original
+            || self.character_voice_languages != CharacterVoiceLanguages::default()
+            || self.plagas_mode != PlagasMode::Default
+            || self.unlimited_plagas
+            || (self.enemy_attack_cooldown_scale - 1.0).abs() >= 0.001
             || self.god_mode
             || self.infinite_ammo
             || self.no_recoil
@@ -1386,6 +1556,7 @@ impl CheatSettings {
             || self.lock_game_rank
             || self.auto_save_on_pro
             || self.auto_skip_cutscenes
+            || self.auto_skip_comms
             || self.flashlight != FlashlightMode::Auto
             || self.lantern_style != LanternStyle::Auto
             || self.hide_ui
@@ -1459,10 +1630,7 @@ pub fn resolve_data_dir() -> Option<PathBuf> {
         .into_iter()
         .flatten()
         .find_map(|root| {
-            let dir = root
-                .join("reframework")
-                .join("data")
-                .join("rustic-trainer");
+            let dir = root.join("reframework").join("data").join("rustic-trainer");
             fs::create_dir_all(&dir).ok()?;
             Some(dir)
         })

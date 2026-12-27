@@ -4,11 +4,11 @@ use super::CategoryTab::{Player, Weapon};
 use super::theme::TrainerSlider;
 use crate::Snapshot;
 use crate::config::{
-    ActionVoicePreset, CheatSettings, DEFAULT_CHAR_SCALE, DEFAULT_PLAYER_TIME_SCALE, DEFAULT_SPEED,
-    DEFAULT_WEAPON_RATE, LookAtMode, MAX_BLINK_DISTANCE, MAX_CHAR_SCALE, MAX_NOCLIP_SPEED,
-    MAX_PLAYER_TIME_SCALE, MAX_SPEED, MAX_WEAPON_RATE, MIN_BLINK_DISTANCE, MIN_CHAR_SCALE,
-    MIN_NOCLIP_SPEED, MIN_PARTNER_SPEED, MIN_PLAYER_TIME_SCALE, MIN_SPEED, MIN_WEAPON_RATE,
-    MotionBankPreset, MotionFavorite, SkeletonPreset,
+    ActionVoiceLanguage, ActionVoicePreset, CheatSettings, DEFAULT_CHAR_SCALE,
+    DEFAULT_PLAYER_TIME_SCALE, DEFAULT_SPEED, DEFAULT_WEAPON_RATE, LookAtMode, MAX_BLINK_DISTANCE,
+    MAX_CHAR_SCALE, MAX_NOCLIP_SPEED, MAX_PLAYER_TIME_SCALE, MAX_SPEED, MAX_WEAPON_RATE,
+    MIN_BLINK_DISTANCE, MIN_CHAR_SCALE, MIN_NOCLIP_SPEED, MIN_PARTNER_SPEED, MIN_PLAYER_TIME_SCALE,
+    MIN_SPEED, MIN_WEAPON_RATE, MotionBankPreset, MotionFavorite, SkeletonPreset,
 };
 use crate::game::{
     ActionRequests, CharacterSpawnAction, CharacterSpawnStatus, MeshPartsAction,
@@ -820,6 +820,32 @@ pub(super) fn draw_visibility_stealth_card(
             label.on_hover_text(
                 "Remap Leon's effort, melee, hurt & breathing voice triggers (ch_cha0_voice.sbnk) to Ada or Ashley while keeping Leon's emitter, weapons, footsteps & story dialogue untouched.",
             );
+        });
+        ui.add_space(4.0);
+        ui.label(hl(ui, "Character voice languages"));
+        let languages = &mut state.cheats.character_voice_languages;
+        ui.add_enabled_ui(interactive, |ui| {
+            egui::Grid::new("character_voice_languages").show(ui, |ui| {
+                for (name, language) in [
+                    ("Leon", &mut languages.leon),
+                    ("Ashley", &mut languages.ashley),
+                    ("Ada", &mut languages.ada),
+                    ("Luis", &mut languages.luis),
+                ] {
+                    let label = ui.label(name);
+                    egui::ComboBox::from_id_salt(name)
+                        .selected_text(super::i18n::t(ui, language.label()))
+                        .show_ui(ui, |ui| {
+                            for choice in ActionVoiceLanguage::ALL {
+                                let text = super::i18n::t(ui, choice.label());
+                                ui.selectable_value(language, choice, text);
+                            }
+                        })
+                        .response
+                        .labelled_by(label.id);
+                    ui.end_row();
+                }
+            });
         });
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {

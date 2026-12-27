@@ -4,6 +4,8 @@ mod camera;
 mod character_spawn;
 mod costume;
 mod debug_runtime;
+mod dialogue_voice;
+mod dynamic_ai;
 mod enemies;
 mod enemy_spawn_catalog;
 mod extras;
@@ -328,6 +330,7 @@ pub struct Capabilities {
     pub quick_save: bool,
     pub auto_save_on_pro: bool,
     pub skip_cutscenes: bool,
+    pub skip_comms: bool,
     pub flashlight: bool,
     pub hide_ui: bool,
     pub blackout_pause_menu: bool,
@@ -381,6 +384,7 @@ pub struct ActionRequests {
     pub unlock_all_bonuses: bool,
     pub quick_save_slot: Option<i32>,
     pub skip_cutscene_now: bool,
+    pub skip_comms_now: bool,
     pub teleport_to: Option<[f32; 3]>,
     pub blink_forward: bool,
     pub release_wallhack_hover: bool,
@@ -483,6 +487,7 @@ impl ActionRequests {
             || self.unlock_all_bonuses
             || self.quick_save_slot.is_some()
             || self.skip_cutscene_now
+            || self.skip_comms_now
             || self.teleport_to.is_some()
             || self.blink_forward
             || self.release_wallhack_hover
@@ -632,6 +637,7 @@ impl ActionRequests {
             self.quick_save_slot = Some(slot);
         }
         self.skip_cutscene_now |= next.skip_cutscene_now;
+        self.skip_comms_now |= next.skip_comms_now;
         if let Some(pos) = next.teleport_to {
             self.teleport_to = Some(pos);
         }
@@ -830,6 +836,7 @@ pub struct GameState {
     pub(crate) motion_bank: motion_bank::MotionBankState,
     pub(crate) partner_motion_bank: motion_bank::PartnerMotionBankState,
     pub(crate) action_voice: action_voice::ActionVoiceState,
+    dialogue_voice: dialogue_voice::DialogueVoiceState,
     pub(crate) motion_player: MotionPlayerState,
     pub(crate) player_control: PlayerControlState,
     pub(crate) mercenaries: MercenariesState,
@@ -903,7 +910,11 @@ impl GameState {
             || (self.motion_bank.is_overridden()
                 && settings.motion_bank_preset == crate::config::MotionBankPreset::Original)
             || (self.action_voice.is_overridden()
-                && settings.action_voice_preset == crate::config::ActionVoicePreset::Original)
+                && settings.action_voice_preset == crate::config::ActionVoicePreset::Original
+                && settings.character_voice_languages.leon
+                    == crate::config::ActionVoiceLanguage::Game)
+            || (self.dialogue_voice.is_active()
+                && settings.character_voice_languages == Default::default())
             || self.motion_player.has_active_overrides()
             || self
                 .last_god_mode
@@ -1093,6 +1104,7 @@ impl Game {
             quick_save: convenience.quick_save_available(),
             auto_save_on_pro: convenience.auto_save_pro_hooked,
             skip_cutscenes: convenience.skip_cutscenes_available(),
+            skip_comms: convenience.skip_comms_available(),
             flashlight: convenience.flashlight_available(),
             hide_ui: convenience.hide_ui_available(),
             blackout_pause_menu: visibility_stealth.blackout_pause_menu_available(&convenience),
@@ -1304,6 +1316,10 @@ impl Game {
         self.process_currency(api, &actions, &mut snapshot);
         self.process_progression(api, state, settings, &actions, &mut snapshot);
         self.process_global_convenience(api, state, settings, &actions);
+        state
+            .dialogue_voice
+            .sync(api, settings.character_voice_languages);
+        dynamic_ai::sync(api, settings);
         snapshot.mercenaries = self.update_mercenaries(api, settings, &actions, state);
 
         let base_player = self.base_player(api);
@@ -1334,7 +1350,9 @@ impl Game {
             state.partner_outfit.clear();
             state.motion_bank.clear();
             state.partner_motion_bank.clear();
-            state.action_voice.clear();
+            if let Some(methods) = &self.action_voice {
+                methods.reset(api, &mut state.action_voice);
+            }
             state.motion_player.clear();
             state.player_wallhack = PlayerWallhackState::Inactive;
             hooks::set_wallhack_ground_override(false);
@@ -1378,7 +1396,8 @@ impl Game {
         {
             state.player_outfit.clear();
         }
-        snapshot.game_cursor_active = gui_input_level.is_some_and(|level| level > 0);
+        snapshot.game_cursor_active =
+            gui_input_level.is_some_and(|level| level > 0) || self.mouse_pointer_disp_gui(api);
         snapshot.health = self.process_health_and_god_mode(
             api,
             state,
@@ -1391,7 +1410,15 @@ impl Game {
             self.process_partners(api, state, settings, actions.set_partner_health);
         self.apply_move_speed(api, state, player, settings);
         self.sync_motion_bank(api, state, player, settings.motion_bank_preset);
-        self.sync_action_voice(api, state, player, settings.action_voice_preset);
+        self.sync_action_voice(
+            api,
+            state,
+            player,
+            settings.action_voice_preset,
+            settings
+                .character_voice_languages
+                .action_language(settings.action_voice_preset),
+        );
         self.process_character_visibility(api, state, player, settings);
         self.process_player_convenience(api, state, player, settings, &actions, &mut snapshot);
         self.process_enemies(
@@ -1494,6 +1521,17 @@ impl Game {
         let manager = api.singleton(GUI_MANAGER)?;
         let data = api.object(self.convenience.gui_get_open_close_data?, manager)?;
         api.integer(self.convenience.gui_get_curr_active_input_level?, data)
+    }
+
+    fn mouse_pointer_disp_gui(&self, api: Api) -> bool {
+        let Some(manager) = api.singleton(GUI_MANAGER) else {
+            return false;
+        };
+        let Some(method) = self.convenience.gui_is_mouse_pointer_disp else {
+            return false;
+        };
+        api.boolean_with_two_u32(method, manager, DEFAULT_RENDER_OUTPUT, 0)
+            .unwrap_or(false)
     }
 }
 

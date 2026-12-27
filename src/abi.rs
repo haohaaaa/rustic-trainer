@@ -611,6 +611,11 @@ impl Api {
         Self::read_object(self.invoke_static(method, &mut [])?)
     }
 
+    pub fn static_object_with_guid(self, method: Method, mut id: GameGuid) -> Option<Object> {
+        let mut args = [ptr::from_mut(&mut id).cast()];
+        Self::read_object(self.invoke_static(method, &mut args)?)
+    }
+
     pub fn static_boolean(self, method: Method) -> Option<bool> {
         Some(self.invoke_static(method, &mut [])?.0[0] != 0)
     }
@@ -763,6 +768,11 @@ impl Api {
 
     pub fn call_u32(self, method: Method, object: Object, value: u32) -> Option<()> {
         let mut args = [ptr::without_provenance_mut(value as usize)];
+        self.invoke(method, object, &mut args).map(|_| ())
+    }
+
+    pub fn call_object_object(self, method: Method, object: Object, a: Object, b: Object) -> Option<()> {
+        let mut args = [a.0.cast(), b.0.cast()];
         self.invoke(method, object, &mut args).map(|_| ())
     }
 
@@ -1181,6 +1191,18 @@ impl Api {
         self.invoke_static(method, &mut args).map(|_| ())
     }
 
+    pub fn field_offset_from_base(self, field: Field) -> Option<u32> {
+        if self.fields.is_null() {
+            return None;
+        }
+        let offset = unsafe {
+            ((*self.fields).get_offset_from_base?)(ptr::with_exposed_provenance_mut(
+                field.handle.get(),
+            ))
+        };
+        (offset > 0).then_some(offset)
+    }
+
     fn field_raw(self, field: Field, object: Object) -> Option<*mut c_void> {
         if self.fields.is_null() || !self.is_instance_of(object, field.declaring_type) {
             return None;
@@ -1225,6 +1247,11 @@ impl Api {
             raw.cast::<REFrameworkManagedObjectHandle>()
                 .read_unaligned()
         })
+    }
+
+    pub fn u16_field(self, field: Field, object: Object) -> Option<u16> {
+        let raw = self.field_raw(field, object)?;
+        Some(unsafe { raw.cast::<u16>().read_unaligned() })
     }
 
     pub fn i32_field(self, field: Field, object: Object) -> Option<i32> {
@@ -1284,7 +1311,7 @@ impl Api {
 }
 
 impl Object {
-    fn from_handle(handle: REFrameworkManagedObjectHandle) -> Option<Self> {
+    pub(crate) fn from_handle(handle: REFrameworkManagedObjectHandle) -> Option<Self> {
         (!handle.is_null()).then_some(Self(handle))
     }
 

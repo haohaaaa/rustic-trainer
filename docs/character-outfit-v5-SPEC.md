@@ -160,7 +160,7 @@
         "verifiedBy": "haohaaaa",
         "note": "确认发丝人工复核第 1–4 步通过。Ashley 校服上的 GPU 马尾显示正常，可切换普通马尾，撤销后恢复 GPU 马尾，并可还原原装。双角色配色和同路径资源冲突见此前实机记录。",
         "verifiedAt": "2026-12-05",
-        "report": "runtime-verification-VERIFICATION.md"
+        "report": "runtime-packs-VERIFICATION.md#gpu-发丝"
       }
     },
     {
@@ -178,7 +178,7 @@
         "verifiedBy": "haohaaaa",
         "note": "确认动作语音人工流程第 5 步全部通过。只换外观时挥刀声为 Leon，勾选 Action voice 后切换为 Ashley，还原原装后恢复 Leon 原声。",
         "verifiedAt": "2026-12-05",
-        "report": "runtime-verification-VERIFICATION.md"
+        "report": "runtime-packs-VERIFICATION.md#动作语音"
       }
     },
     {
@@ -190,7 +190,7 @@
         "result": "passed",
         "command": "pnpm --silent debug --json eval -",
         "verifiedAt": "2026-12-05",
-        "report": "runtime-verification-VERIFICATION.md"
+        "report": "runtime-packs-VERIFICATION.md#队友动作库还原"
       }
     }
   ]

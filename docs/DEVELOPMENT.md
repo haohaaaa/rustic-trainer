@@ -18,6 +18,30 @@ Agents are authorized to fix, adjust or add development tools for Rustic Trainer
 
 Normal builds and tests do not require `libclang`. Only when regenerating bindings after updating `API.h` with `--features regen-bindings`, `libclang` must be discoverable (set `LIBCLANG_PATH` to the directory containing `libclang.dll` if discovery fails).
 
+## Fresh machine / contributor onboarding
+
+按需分层准备即可，只改代码与跑测试不必安装逆向工具：
+
+- **必选（构建 / 测试 / 打包 / 热重载）**：Rust `≥ 1.95`（`x86_64-pc-windows-msvc` + `clippy`）、Node.js + `pnpm`、`7z`。
+- **实机调试（可选）**：安装 REFramework 并在游戏内 Trainer → **Debug** 开启 **Enable local JSON-RPC**；排查崩溃时按需准备 `cdb.exe` / `procdump`。
+- **逆向与 Schema（可选）**：`rizin` + `rz-ghidra`（需设置 `SLEIGHHOME`，无需 Java/Ghidra）、`jsonschema`；其余工具见 [Headless RE and memory tools](re4r-debug-TOOLING.md#headless-re-and-memory-tools)。
+
+从零跑通顺序：
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm test
+pnpm package                  # 生成 dist/Rustic-Trainer.zip（用 Fluffy 安装进游戏）
+# 启动游戏 -> Trainer -> Debug -> 勾选 Enable local JSON-RPC
+pnpm smoke                    # 检查在线 -> pnpm dev 热重载 -> 只读探针 -> 检查无 error 日志
+pnpm smoke --no-dev           # 仅验证当前运行中的 Core 与 Lua 桥接
+```
+
+**游戏目录与日志定位**：
+- `pnpm dev` 会优先从在线 `status.reload.staging_path` 自动识别游戏目录并缓存到 `dist/.re4r-dev.json`；若游戏未启动且缓存不存在，可传入 `--game-dir "<SteamLibrary>\steamapps\common\RESIDENT EVIL 4  BIOHAZARD RE4"`。
+- `re2_framework_log.txt` 位于游戏根目录，在线时可直接用 `pnpm debug logs 100 --reframework --grep <pattern>` 查看。
+- 本地参考仓库缓存（`repository/installed/`）仅属于个人环境，普通贡献者按需克隆即可。
+
 ## Build, package, and hot-reload
 
 Run from the repository root with the Windows x64 MSVC Rust target and `7z` available:
@@ -60,7 +84,7 @@ The Core reads pack archives with [`zip` 9.9.0](https://docs.rs/zip/9.9.0/zip/) 
 - 修改原生调用、界面输入、渲染或地形逻辑时，查阅 [`PITFALL`](re4r-PITFALL.md)。查找源码、日志位置、SDK 导出或本地检出时，使用[调试 `REFERENCE`](re4r-debug-REFERENCE.md)。
 - 修改资源包格式或加载行为时，查阅 [Schema 3 `TOPIC_SPEC`](pack-protocol-v3-SPEC.md)。修改换装组合时，另读 [v5 换装 `DETAIL_SPEC`](character-outfit-v5-SPEC.md)。按[制作流程](pack-authoring-WORKFLOW.md)复核代表性 Pack 的清单、打包和实机表现。
 - 修改独立 Pack 作者工具时，查阅 [CLI SPEC](pack-authoring-cli-SPEC.md)；制作与发布资源包时使用 [Pack 制作流程](pack-authoring-WORKFLOW.md)及其中的双语 Skill。
-- 修改音频替换或排查问题时，查阅[动作语音 `RESEARCH`](action-voice-RESEARCH.md)中的事件映射、实机记录和探针。
+- 修改动作语音时，查阅[动作语音 `RESEARCH`](action-voice-RESEARCH.md)的事件映射和探针。修改按角色语音语言替换时，查阅[人物语音语言 `RESEARCH`](character-voice-language-RESEARCH.md)的路由和资源结构，并按[人物语音复验](audio-VERIFICATION.md#人物语音复验)复播对白和原生通讯。
 - 核对既有验收场景时，查阅[验证记录](runtime-verification-VERIFICATION.md)。安排新的场景覆盖或设计工作时，查阅 [`ROADMAP`](rustic-trainer-ROADMAP.md)。
 
 已安装 Sourcemeta JSON Schema CLI 时，可从 `docs` 检查 Schema 文件和清单。第二条命令的 `pack.json` 替换为实际清单路径。

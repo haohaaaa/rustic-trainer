@@ -28,10 +28,10 @@ Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12
 - **Player outfit** 跟随当前操控角色，列出本人和可用的 `[Cross]` 服装，显示资源名和预设 ID。**Restore original outfit** 恢复该角色首次换装前的外观。**Skeleton proportions** 和 **Motion bank** 可选择原始、Ada 或 Ashley 预设，切回 **Original** 可恢复原始设置。
 - **Player → Visibility & Stealth → Body shape** 提供原版 Body Slide Framework 1.1.3 的 22 个体型滑条。骨骼编辑器支持搜索、筛选已修改的骨骼、等比或逐轴缩放、左右联动及单骨骼重置。面板可暂停调整、预览原始体型，并补偿部分子骨骼的大小。当前玩家和队友按角色保存，**Save config** 保留调整，**Reset body shape** 恢复所选角色的原始缩放。换装或切换角色时，调整应用到新的身体模型。热重载时恢复旧模型的缩放并重新读取已保存的配置。
 - **Player → Partner Controls & Posing** 的 **Partner outfit** 沿用当前队友的角色上下文和 AI。**Partner motion bank** 切换身体动作库并保留队友专用动作。换装前恢复当前身体的原库，新队友默认使用自己的原库。**Control current Ashley (experimental)** 接管现有 Ashley 的输入与主相机，**Return to original player** 或热重载会归还控制，原队友可恢复 AI。
-- Leon 独处且位于当前支持的章节 `23200`、场景 `51101` 时，可使用 **Spawn Ashley** 或 **Spawn Luis**，一次保留一名召唤队友。**Remove spawned partner** 清理召唤对象。
+- Leon 独处且当前区域具备队友控制与传送能力时，可使用 **Spawn Ashley** 或 **Spawn Luis**，一次保留一名召唤队友（若资源未就绪则安全失败并提示；剧情队友出现或换区时自动清理）。**Remove spawned partner** 清理召唤对象。
 - **World → Enemies & 3D ESP → Spawn enemy** 支持按名称或代号搜索，用 **Available in this area only** 筛选，灰项悬停显示阻塞原因。目录可用性随区域资源和场景约束变化。找不到可用地面时不提交生成。Trainer 最多追踪 16 个生成的敌人，同时受游戏自身上限约束。通过 **Remove all spawned enemies** 批量清理。特殊遭遇的首领与部件仍受场景限制。
 
-**验收**覆盖落点失败时取消切换、成功时输入与相机交接、归还时恢复控制及清理、队友 AI 与专用动作保留，以及区域资源不满足时的禁用。场景和跨区限制见[验证记录](runtime-verification-VERIFICATION.md#角色控制与模型)及[`ROADMAP`](rustic-trainer-ROADMAP.md)。
+**验收**覆盖落点失败时取消切换、成功时输入与相机交接、归还时恢复控制及清理、队友 AI 与专用动作保留，以及区域资源不满足时的禁用。场景和跨区限制见[验证记录](gameplay-VERIFICATION.md#角色控制与模型)及[`ROADMAP`](rustic-trainer-ROADMAP.md)。
 
 ## 地形支撑与画面落点
 
@@ -39,7 +39,7 @@ Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12
 - **Pick on screen** 与 **Laser preview** 区分地面命中、查询不可用和 **Allow sky** 启用后的固定距离回退。**Terrain raycast unavailable** 表示 SDK 查找或地形查询失败，**(SKY)** 标记回退点。
 - **Wallhack** 在攀爬或由游戏接管角色动作时暂时让出控制，待相关动作及着陆阶段结束后恢复。
 
-**验收**覆盖开启地形支撑后关闭飞行仍可在已验证山坡行走、Raycast 失败和天空回退有不同提示，以及攀爬和落地过程中的穿墙恢复。见[地形实测](runtime-verification-VERIFICATION.md#地形支撑与探索)。
+**验收**覆盖开启地形支撑后关闭飞行仍可在已验证山坡行走、Raycast 失败和天空回退有不同提示，以及攀爬和落地过程中的穿墙恢复。见[地形实测](gameplay-VERIFICATION.md#地形支撑与探索)。
 
 ## 路点与场景预设
 
@@ -56,7 +56,7 @@ Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12
 - 功能卡片按内容区可用宽度和字号自动排成一至三列。单列保留分类顺序，多列将卡片依次放入当前最短的一列。搜索结果沿用同一布局规则。卡片内的控件随列宽换行，滑条和数值框完整显示，功能卡片区仅沿纵向滚动。Stats、Settings、Packs 和 Debug 的独立面板使用全宽。
 - Trainer 默认使用 **Light** 主题。标题区域或 **Settings → Display → Theme** 可即时切换 **Light / Dark**。用 **Save config** 保存主题选择，**Reset UI** 会恢复默认主题。
 - **多语言与自适应标签栏**：界面以英文原文（`en`）为默认兜底，其余语言（随包提供 `简体中文`、`繁體中文`、`日本語`、`한국어`、`Español`、`Français`、`Deutsch`、`Italiano`、`Português`、`Polski`、`Русский`、`Tiếng Việt` 等 12 份从左到右语言文件）统一存放在 `<data_dir>/locales/*.json` 并由运行时动态扫描加载；首次未保存配置时按 Windows `GetUserDefaultUILanguage()` 自动选择；顶栏和 **Settings → DISPLAY → Language** 可即时切换，设置页提供 **Rescan languages** 刷新。翻译与搜索关键词按 `locale.schema.json`（`meta` / `strings` / `search` / `prompts`）组织；点击语言选择末项 **Copy AI translation prompt** 才按需向 `<data_dir>/locales/` 导出 `_template.json` 与 `locale.schema.json` 并复制单句翻译提示词。`SystemSegoe` 预设自动回退繁中、日文与韩文系统字体。首次打开窗口的默认宽度按当前语言标签栏总宽自动计算；窗口拉宽时标签均分多余宽度，拖窄时自动换行。
-- **搜索过滤**：功能搜索与 Packs 搜索支持忽略拉丁字母重音/声调符号、按空格分词的精确子串、ASCII 首字母对齐子序列，以及有界 Levenshtein 容错（`4..=6` 字符容错 `1`，`>= 7` 字符容错 `2`），同时匹配英文关键词与当前语言的 `search` 数组（含本地译文及拼音/罗马音等拉丁字母关键词）。
+- **搜索过滤与高亮**：功能搜索与 Packs 搜索支持忽略拉丁字母重音/声调符号、按空格分词、忽略空格/连字符/下划线的紧凑匹配（如 `autosave` ↔ `Auto-save`、`freecam` ↔ `Free Camera`）、单单词 ASCII 首字母对齐子序列（覆盖率 ≥ 50%，不跨双词跳字符匹配）、前缀容错（`>= 4` 字符允许 1 个错字），以及有界 Damerau-Levenshtein 容错（相邻换位算 1 次编辑：`4..=7` 字符容错 `1`，`>= 8` 字符容错 `2`），同时匹配英文关键词与当前语言的 `search` 数组（含本地译文及拼音/罗马音等拉丁字母关键词）。功能搜索按相关度得分降序排列卡片并在顶部提示命中数，标签高亮按“精确子串 → 紧凑匹配 → 单单词子序列字符 → 单单词错字 → 双词连写子序列/错字/前缀”逐级回退。卡片标题未直接高亮时，标题旁显示并高亮 `match: <关键词>` 标签；依赖隐藏同义词的控件可通过 `hl_alias` 直接高亮对应行（如搜 `spawn` 时高亮 `Studio Lights`）。**World → Free Camera** 与 **Misc → Gameplay & Minigame Helpers**（与 **Extra Content Shop** 分离）均以独立卡片展示，避免搜索时混入无关控件。
 - 叠加层随游戏原生渲染模式自动切换输出编码：SDR 下按 sRGB 输出，16 位浮点 scRGB 下按线性光输出，开启游戏原生 HDR 的 10 位输出下按 HDR10（Rec.2020 / ST.2084 PQ，200 nit 白点）输出；仅作用于 Trainer 叠加层，不改变游戏本体画面与 REFramework 原生界面。
 - 标题区域集成于工具栏顶部（含关闭按钮），并显示版本、Core 加载时间（悬停含构建时间）与运行状态。默认用 **F2** 呼出，**Settings → Hotkey** 可改键。**Display** 可调整 `75%–250%` 缩放、`11–26 pt` 字号、`15%–100%` 待机透明度与 `75%–300%` 虚拟光标大小（默认 `125%`），选用预设或自定义字体文件，并查看字体加载状态。**Reset UI** 恢复界面默认值。自绘虚拟光标随窗口边缘缩放与文本输入状态切换形态，窗口外侧 `10 pt` 缩放热区与缩放光标同步纳入叠加层命中判定。
 - 界面聚焦时，3D 游戏内按首次 **Esc** 或点击窗口外进入待机，退焦点击不传入游戏。待机时窗口外输入可控制游戏，点击回叠加界面会恢复焦点并拦截该次点击，再按 **Esc** 隐藏窗口。游戏菜单上的窗口外点击仍按菜单规则处理。
@@ -64,7 +64,7 @@ Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12
 - 功能热键可显示 **On / Off**，主窗口隐藏时反馈仍可见。**Hotkey sound** 默认关闭，开启后可为 **On sound** 和 **Off sound** 分别选择菜单音或 **Silent**，并用 **Preview** 试听。
 - **Stats** 显示帧率、帧时、HP、DPS、动态难度、雷达和移动轨迹，可调整图表高度和雷达范围（主面板与迷你 HUD 的 `FPS / Avg / 1% Low / Frame ms` 数字按约 `350 ms` 窗口平滑节流刷新；性能与游戏内时序图表均逐帧采样并保留 `3600` 帧，**Performance** 卡片与迷你 HUD 默认启用基于两级因果 EMA 的 **Smooth** 曲线平滑，原始逐帧样本仍完整保留）。雷达可随玩家朝向旋转，或固定为上北。图表支持平移和缩放，**Follow latest** 恢复跟随，**Reset history** 清空样本及视图。横轴为重置后的秒数，暂停采样或数据不可用时留白。迷你 HUD 可分别启用 **FPS**、**DA**、**DPS** 和 **Radar**，并指定屏幕角落。主窗口隐藏时迷你 HUD 仍可显示，重合时主窗口优先接收输入。
 
-**验收**覆盖一至三列切换时滑条、数值框和按钮的显示与操作，功能卡片的纵向滚动，原生 HDR 与 SDR 切换时叠加层的色彩和亮度表现，聚焦、待机与隐藏之间的按键和点击流向，配置持久化，以及图表跟随、暂停留白和重置。[布局验证记录](runtime-verification-VERIFICATION.md#功能卡片布局) · [HDR 验证记录](runtime-verification-VERIFICATION.md#原生-hdr-叠加层)
+**验收**覆盖一至三列切换时滑条、数值框和按钮的显示与操作，功能卡片的纵向滚动，原生 HDR 与 SDR 切换时叠加层的色彩和亮度表现，聚焦、待机与隐藏之间的按键和点击流向，配置持久化，以及图表跟随、暂停留白和重置。[布局验证记录](overlay-debug-VERIFICATION.md#功能卡片布局) · [HDR 验证记录](overlay-debug-VERIFICATION.md#原生-hdr-叠加层)
 
 <!-- spec-tasks -->
 ```json
@@ -97,9 +97,10 @@ Trainer 数据目录优先使用游戏可执行文件同级的 `reframework/data
 - **Misc → Sound Player** 可浏览当前可用的菜单、角色、武器、对白和环境音。支持 **Rescan**、名称或 ID 搜索、**Pop out** 和停靠。**Previewable only** 在角色和武器列表中筛掉游戏标记为静音的条目。对白按序号和 GUID 区分，已有对白播放时提示稍后重试。
 - 鼠标选中音频后可用 **Play** 试听。**Stop** 停止试听，**Restart** 从头播放，**Loop** 重复当前试听。支持的活动事件显示 **Pause** 或 **Resume**，能读取播放位置的事件可定位到指定时间。有已知时长时提供进度条，时长未知时可直接输入秒数。**Requested** 表示游戏接受请求，实际出声取决于资源和混音。
 - **BGM** 支持选择游戏原生音乐状态、**Follow game** 及静音和恢复音量。热重载停止试听并恢复 Trainer 改动的音乐状态和音量。
-- Leon 的 **Action voice** 支持 **Original**、**Ada** 和 **Ashley**，随当前游戏语音语言应用匹配的动作语音。武器、脚步和剧情对白保持原有语音。切回 **Original** 或热重载时恢复默认。
+- Leon 的 **Action voice** 支持 **Original**、**Ada** 和 **Ashley**。它使用所选声音角色的语言设置，**Follow game** 使用游戏语音语言。武器和脚步使用原有声音。
+- **Player → Visibility & Stealth → Character voice languages** 分别设置 Leon、Ashley、Ada 和 Luis 的配音语言，默认均为 **Follow game**。设置适用于有匹配资源的常驻剧情对白，以及主线原生过场和通讯中可识别的独立角色对白轨。同一段对白里的角色可以使用不同语言，由游戏继续控制字幕和全局语音语言。其他角色、**Follow game**、无法确认说话人或找不到目标语音时，播放游戏原声。保存配置可跨热重载保留选择。旧配置的单一语言值迁移到 Leon。见[语音语言研究](character-voice-language-RESEARCH.md)。
 
-**验收**覆盖对白及环境音请求与停止、试听播放控制和不支持时的界面状态、音乐状态和音量恢复、动作语音切换的实际出声和热重载恢复。见[音频实测](runtime-verification-VERIFICATION.md#界面装备进度与音频)与[动作语音 `RESEARCH`](action-voice-RESEARCH.md)。
+**验收**覆盖对白及环境音请求与停止、试听播放控制和不支持时的界面状态、音乐状态和音量恢复、动作语音切换的实际出声和热重载恢复。涉及人物语音路由时，实听核对同段多语言对白和 **Follow game** 回退，并在热重载后重播原生通讯。见[音频实测](audio-VERIFICATION.md#试听与动作语音)、[人物语音复验](audio-VERIFICATION.md#人物语音复验)与[动作语音 `RESEARCH`](action-voice-RESEARCH.md)。
 
 <!-- spec-tasks -->
 ```json
@@ -139,4 +140,4 @@ Trainer 数据目录优先使用游戏可执行文件同级的 `reframework/data
 
 一个人物包可发布多个装备入口。换装补丁可按当前装扮选择分支，添加、隐藏或替换部件，撤销时恢复上一次实际穿戴的状态。角色表现可随装扮选用并还原。用户可保存、导出和导入搭配，规则见[角色表现与搭配分享](character-outfit-v5-SPEC.md#角色表现与搭配分享)。
 
-**验收**按 [Schema 3](pack-protocol-v3-SPEC.md#校验提交与验收)和[人物换装 v5](character-outfit-v5-SPEC.md#验收)的要求检查。实机证据按[实际验证的扩展版本](runtime-verification-VERIFICATION.md#运行时-mod-包)理解。
+**验收**按 [Schema 3](pack-protocol-v3-SPEC.md#校验提交与验收)和[人物换装 v5](character-outfit-v5-SPEC.md#验收)的要求检查。实机证据按[实际验证的扩展版本](runtime-packs-VERIFICATION.md#运行时-mod-包)理解。

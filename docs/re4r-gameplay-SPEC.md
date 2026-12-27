@@ -4,17 +4,17 @@
 
 ## Player
 
-| 控件区域                                | 行为                                                                                                                                                                                                                                                                                                                                                                                                            |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Health**、**Partner (Ashley & Luis)** | 显示可用角色的当前和最大生命值，支持设定当前值。**Restore full health** 一次补满存活玩家的生命值（支持绑定快捷键），**Keep health full** 持续补满存活玩家的生命值。玩家 **God mode** 可防止受伤，**Partner God mode** 为当前队友防伤并补满生命值。                                                                                                                                                                                                                                  |
-| **Survivability & Movement**            | **Player Mayhem** 提升移动速度 35%、射速与换弹速度 50%，并持续补满弹匣。可分别调节步行、奔跑速度和体型。体型快捷值为 `0.4x`、`1.0x`、`2.0x`。                                                                                                                                                                                                                                                                   |
-| 防御与体术                              | **No stagger / Anti-grab** 防止受击硬直、击退和抓取。**Easy perfect parry** 放宽完美招架窗口并移除招架冷却。**Auto Parry / Dodge** 在出现攻击提示时尝试自动招架或闪避。**Instant stagger (Melee)** 使受击敌人更容易进入可体术的硬直。                                                                                                                                                                           |
-| **Melee on demand**、姿势动作           | 附近敌人可显示 **RoundKick** 或 **Kick** 的原生体术提示。**Include dead** 默认为关闭。**Kick**、**Spin Kick**、**Knife**、**Stomp** 请求相应动作。**Stagger** 与 **Kneel / Down** 分别让约 8 米内的敌人进入硬直或跪倒。                                                                                                                                                                                         |
+| 控件区域                                | 行为                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Health**、**Partner (Ashley & Luis)** | 显示可用角色的当前和最大生命值，支持设定当前值。**Restore full health** 一次补满存活玩家的生命值（支持绑定快捷键），**Keep health full** 持续补满存活玩家的生命值。玩家 **God mode** 可防止受伤，**Partner God mode** 为当前队友防伤并补满生命值。                                                                                                                                                                |
+| **Survivability & Movement**            | **Player Mayhem** 提升移动速度 35%、射速与换弹速度 50%，并持续补满弹匣。可分别调节步行、奔跑速度和体型。体型快捷值为 `0.4x`、`1.0x`、`2.0x`。                                                                                                                                                                                                                                                                     |
+| 防御与体术                              | **No stagger / Anti-grab** 防止受击硬直、击退和抓取。**Easy perfect parry** 放宽完美招架窗口并移除招架冷却。**Auto Parry / Dodge** 在出现攻击提示时尝试自动招架或闪避。**Instant stagger (Melee)** 使受击敌人更容易进入可体术的硬直。                                                                                                                                                                             |
+| **Melee on demand**、姿势动作           | 附近敌人可显示 **RoundKick** 或 **Kick** 的原生体术提示。**Include dead** 默认为关闭。**Kick**、**Spin Kick**、**Knife**、**Stomp** 请求相应动作。**Stagger** 与 **Kneel / Down** 分别让约 8 米内的敌人进入硬直或跪倒。                                                                                                                                                                                           |
 | **Visibility & Stealth**                | 可隐藏玩家、当前队友、收起或手持的武器，或开启让敌人忽略玩家的 **Stealth / Undetectable**。可冻结头发和布料、控制清洁和湿度、设置 **LookAt**，以及在保持原有 HP 时摆出受伤姿势。游戏原版换装、骨骼比例和动作库见[角色控制与换装](rustic-trainer-SPEC.md#角色控制换装与生成)。                                                                                                                                     |
-| **Mesh Parts**                          | 可按角色和网格查找部件，切换单项、独显、按筛选批量显隐或还原，可将面板弹出为独立 Trainer 窗口并停靠回来。                                                                                                                                                                                                                                                                                                       |
-| **Player Position & Posing**            | 支持读取、复制或输入坐标，传送到队友、交换两人位置与朝向。可实时调整坐标、显示 XYZ 拖拽轴、锁定全部位置或单轴、面向队友或相机。支持玩家时间倍率、冻结动作、单步和帧定位。**Freeze all characters** 同时冻结玩家、队友和敌人，仍可操作自由相机和灯光。                                                                                                                                                           |
-| **Partner Controls & Posing**           | 可调整当前队友的速度、体型、清洁和湿度，防止被敌人抓走，或用 **Rescue partner** 解除抓取并移到玩家前方。支持移动到玩家前方或侧面、双人换位、坐标和朝向编辑、XYZ 拖拽和分轴冻结、动画冻结和单步。可让队友看向玩家或相机，也可让两人面对面。                                                                                                                                                                      |
-| **Motion Player**                       | 选择玩家或队友的身体、表情及动作层，从加载的目录搜索或按 Bank ID / Motion ID 播放。支持重扫、收藏、暂停和继续、循环、锁定、倍速、按帧定位和单步。**Reset** 交回所选动作层的控制权。面板可弹出和停靠。                                                                                                                                                                                                           |
+| **Mesh Parts**                          | 可按角色和网格查找部件，切换单项、独显、按筛选批量显隐或还原，可将面板弹出为独立 Trainer 窗口并停靠回来。                                                                                                                                                                                                                                                                                                         |
+| **Player Position & Posing**            | 支持读取、复制或输入坐标，传送到队友、交换两人位置与朝向。可实时调整坐标、显示 XYZ 拖拽轴、锁定全部位置或单轴、面向队友或相机。支持玩家时间倍率、冻结动作、单步和帧定位。**Freeze all characters** 同时冻结玩家、队友和敌人，仍可操作自由相机和灯光。                                                                                                                                                             |
+| **Partner Controls & Posing**           | 可调整当前队友的速度、体型、清洁和湿度，防止被敌人抓走，或用 **Rescue partner** 解除抓取并移到玩家前方。支持移动到玩家前方或侧面、双人换位、坐标和朝向编辑、XYZ 拖拽和分轴冻结、动画冻结和单步。可让队友看向玩家或相机，也可让两人面对面。                                                                                                                                                                        |
+| **Motion Player**                       | 选择玩家或队友的身体、表情及动作层，从加载的目录搜索或按 Bank ID / Motion ID 播放。支持重扫、收藏、暂停和继续、循环、锁定、倍速、按帧定位和单步。**Reset** 交回所选动作层的控制权。面板可弹出和停靠。                                                                                                                                                                                                             |
 | 飞行、穿墙和落点                        | **NoClip / Fly** 支持三维飞行和速度调整。**Wallhack (stairs-safe)** 支持贴随地面穿墙，悬空时可按 **E** 下到地面，启用飞行时该控件不可编辑。**Terrain support** 可视化临时地形支撑。**Laser preview** 预览准星落点，通过 **Apply** 或对应热键执行。**Pick on screen** 随指针预览，左键连续放置，右键或 **Esc** 退出。目标可选玩家、队友或新路点。射线结果见[画面落点](rustic-trainer-SPEC.md#地形支撑与画面落点)。 |
 
 ## Weapon
@@ -34,7 +34,7 @@
 ### 时间、主线进度与实用工具
 
 - **Time Scale** 调整全局游戏速度，可恢复正常倍率。**Campaign & S+ Assists** 显示、设定和冻结游戏计时，提供归零、减 30 分钟和减 1 小时。可设定存档次数或锁定为 0，切换辅助、标准、硬核、专业难度，设定或归零击杀数，以及锁定动态难度等级和设置 AP、IP。
-- **Convenience & Utilities** 的 **Quick Save** 接收槽位 `0–19`（支持绑定快捷键按当前槽位快速存档），可启用专业难度自动存档。过场可手动或自动跳过。可隐藏游戏 HUD，或在暂停菜单中仅将游戏场景置黑。**Screenshot** 生成当前画面尺寸的 PNG，可选包含 Trainer 界面，并可复制保存路径。默认保存在 Trainer 数据目录的 `screenshots/`。
+- **Convenience & Utilities** 的 **Quick Save** 接收槽位 `0–19`（支持绑定快捷键按当前槽位快速存档），可启用专业难度自动存档（同时 Hook `AutoSaveSetting::get_SaveOnPro` 以及 `onHitAutoSave`/`triggerProcess` 前置写 `_SaveOnPro`）。实时过场可手动或自动跳过（读取 `AppEventPlayerInfo._Identifier._ID` 传给 `skipTimelineEvent`）；原生对讲机通讯（**Skip comms** / **Auto-skip comms**）通过 Hook `EventPauseSkipGuiBehavior::lateUpdateOnActive` 在 `eventType == Conv` 且 `canSkip()` 时单次调用原生 `exitConvSkip()`，避免残留 `EventPauseSkip` 锁死 `Esc`/`Tab`。可隐藏游戏 HUD，或在暂停菜单中仅将游戏场景置黑。**Screenshot** 生成当前画面尺寸的 PNG，可选包含 Trainer 界面，并可复制保存路径。默认保存在 Trainer 数据目录的 `screenshots/`。
 
 ### 敌人
 
@@ -65,53 +65,53 @@
 ## Misc
 
 - **Extra Content Shop (CP & Bonuses)** 可修改 CP 并解锁额外内容商店奖励。
-- **Gameplay & Minigame Helpers** 可用 **Loot Vacuum (60m)** 将附近掉落物、货币和宝物移到玩家脚下。**Reload Checkpoint** 请求读取自动存档槽位 0。**Vehicle God mode** 适用于湖上快艇、矿车和逃生摩托艇。**Cutscene FreeCam unlock** 用于在过场中继续使用自由相机。靶场计时与奖励波可冻结在 99 秒，当前靶场分数可设置为 99,999。
+- **Gameplay & Minigame Helpers** 可用 **Loot Vacuum (60m)** 将附近掉落物、货币和宝物移到玩家脚下。**Reload Checkpoint** 请求读取自动存档槽位 0 并通过 `share.MainModeManager::requestToChangeGameState(GameStateInGameCleanup, Argument { NextState: GameStateIngameSetup, Reset: false })` 触发场景重载。**Vehicle God mode** 适用于湖上快艇、矿车和逃生摩托艇。**Cutscene FreeCam unlock** 用于在过场中继续使用自由相机。靶场计时与奖励波可冻结在 99 秒，当前靶场分数可设置为 99,999。
 - **Sound Player** 的试听、播放和音乐状态见[音频](rustic-trainer-SPEC.md#音频)。
 
 ## 验收
 
-- 通过当前游戏对象与界面读回核对生命值、弹匣、物品、武器倍率和主线统计。区分单次执行与持续覆盖，验证关闭持续覆盖后交回游戏控制。已覆盖场景见[实机验证记录](runtime-verification-VERIFICATION.md#界面装备进度与音频)。
+- 通过当前游戏对象与界面读回核对生命值、弹匣、物品、武器倍率和主线统计。区分单次执行与持续覆盖，验证关闭持续覆盖后交回游戏控制。已覆盖场景见[实机验证记录](gameplay-VERIFICATION.md#装备与进度)。
 - 用当前有队友的场景核对位姿、显隐、当前角色与动作层。验证单项操作、恢复原状和不具备条件时的控件状态。
-- 核对敌人筛选和倍率、相机锁定与归还、摄影灯放置和删除、主线辅助与佣兵设置在对应场景内生效。
+- 核对敌人筛选和倍率、相机锁定与归还、摄影灯放置和删除、主线辅助与佣兵设置在对应场景内生效。 瞄准镜、激光和屏幕标记见[相机实测](camera-VERIFICATION.md)。
 
 <!-- spec-tasks -->
 ```json
 {
-  "tasks": [
-    {
-      "id": "rustic-trainer.laser-beam",
-      "title": "实测三款步枪的机瞄与光学镜、激光三种模式切换、地形遮挡、天空、切枪和关闭恢复",
-      "status": "pending_verification"
-    },
-    {
-      "id": "rustic-trainer.third-person-rifle-aim",
-      "title": "实机逐把验证三款步枪带镜和无镜瞄准、切换其他武器、关闭后恢复和 Core 热重载",
-      "status": "pending_verification"
-    },
-    {
-      "id": "rustic-trainer.gameplay-control-coverage",
-      "title": "在对应实机场景复核剩余的玩家、队友、战斗与进度控件和恢复行为",
-      "status": "done",
-      "verification": {
-        "result": "passed",
-        "verifiedAt": "2026-12-05",
-        "kind": "manual",
-        "verifiedBy": "haohaaaa",
-        "note": "完成"
-      }
-    },
-    {
-      "id": "rustic-trainer.gameplay-world-coverage",
-      "title": "在对应实机场景复核相机、摄影灯、载具、靶场与佣兵控件",
-      "status": "done",
-      "verification": {
-        "kind": "manual",
-        "result": "passed",
-        "verifiedBy": "haohaaaa",
-        "note": "完成验收",
-        "verifiedAt": "2026-12-05"
-      }
-    }
-  ]
+	"tasks": [
+		{
+			"id": "rustic-trainer.laser-beam",
+			"title": "实测三款步枪的机瞄与光学镜、激光三种模式切换、地形遮挡、天空、切枪和关闭恢复",
+			"status": "pending_verification"
+		},
+		{
+			"id": "rustic-trainer.third-person-rifle-aim",
+			"title": "实机逐把验证三款步枪带镜和无镜瞄准、切换其他武器、关闭后恢复和 Core 热重载",
+			"status": "pending_verification"
+		},
+		{
+			"id": "rustic-trainer.gameplay-control-coverage",
+			"title": "在对应实机场景复核剩余的玩家、队友、战斗与进度控件和恢复行为",
+			"status": "done",
+			"verification": {
+				"result": "passed",
+				"verifiedAt": "2026-12-05",
+				"kind": "manual",
+				"verifiedBy": "haohaaaa",
+				"note": "完成"
+			}
+		},
+		{
+			"id": "rustic-trainer.gameplay-world-coverage",
+			"title": "在对应实机场景复核相机、摄影灯、载具、靶场与佣兵控件",
+			"status": "done",
+			"verification": {
+				"kind": "manual",
+				"result": "passed",
+				"verifiedBy": "haohaaaa",
+				"note": "完成验收",
+				"verifiedAt": "2026-12-05"
+			}
+		}
+	]
 }
 ```

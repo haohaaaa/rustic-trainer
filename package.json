@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx scripts/re4r-dev.ts",
+    "smoke": "tsx scripts/re4r-smoke.ts",
     "package": "tsx scripts/package-rustic-trainer.ts",
     "release": "tsx scripts/package-rustic-trainer.ts --publish",
     "release:nexus": "tsx scripts/package-rustic-trainer.ts --publish --nexus",

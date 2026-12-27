@@ -32,7 +32,6 @@ const LINK_TIMEOUT: Duration = Duration::from_secs(5);
 const MODEL_CHECK_INTERVAL: Duration = Duration::from_millis(100);
 const MODEL_REVEAL_DELAY: Duration = Duration::from_millis(650);
 const CATALOG_REFRESH: Duration = Duration::from_secs(2);
-const PARTNER_TEST_AREA: (i32, i32) = (23_200, 51_101);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SpawnCharacter {
@@ -739,7 +738,9 @@ impl Game {
                 && snapshot.capabilities.teleport
                 && methods.enemy_model.is_some()
         } else {
-            slot.area == Some(PARTNER_TEST_AREA)
+            slot.area.is_some()
+                && snapshot.capabilities.partner_health
+                && snapshot.capabilities.teleport_partner
         };
         if state.owned.is_none() && !supported {
             state.failure = None;
@@ -814,9 +815,14 @@ impl Game {
                     && actor.is_none_or(|actor| {
                         api.boolean(self.context_eliminated, actor) == Some(true)
                     });
+                let area_changed = if enemy {
+                    slot.area != Some(own.area)
+                } else {
+                    slot.area.map(|(chapter, _)| chapter) != Some(own.area.0)
+                };
                 let remove = !supported
                     || player_address != Some(own.player)
-                    || slot.area != Some(own.area)
+                    || area_changed
                     || slot.action == Some(CharacterSpawnAction::Remove)
                     || story_partner_present
                     || enemy_finished;

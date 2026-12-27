@@ -416,7 +416,8 @@ fn guard_callback<R>(name: &str, default: R, f: impl FnOnce() -> R) -> R {
         Ok(value) => value,
         Err(_) => {
             if let Some(host) = host() {
-                host.api.log_str(&format!("Caught panic in {name}; see crash-latest.json"));
+                host.api
+                    .log_str(&format!("Caught panic in {name}; see crash-latest.json"));
             }
             default
         }
@@ -683,7 +684,9 @@ extern "C" fn on_device_reset() {
 }
 
 extern "C" fn on_message(hwnd: *mut c_void, msg: u32, wparam: u64, lparam: i64) -> bool {
-    guard_callback("on_message", true, || on_message_inner(hwnd, msg, wparam, lparam))
+    guard_callback("on_message", true, || {
+        on_message_inner(hwnd, msg, wparam, lparam)
+    })
 }
 
 fn on_message_inner(hwnd: *mut c_void, msg: u32, wparam: u64, lparam: i64) -> bool {

@@ -19,6 +19,7 @@ pub(super) static HOOK_NO_RECOIL: AtomicBool = AtomicBool::new(false);
 pub(super) static HOOK_FULL_AUTO: AtomicBool = AtomicBool::new(false);
 pub(super) static RIFLE_AIM_WEAPON: AtomicI32 = AtomicI32::new(0);
 pub(super) static HOOK_AUTO_SAVE_PRO: AtomicBool = AtomicBool::new(false);
+static AUTO_SAVE_PRO_FIELD_OFFSET: AtomicU32 = AtomicU32::new(0);
 pub(super) static HOOK_STEALTH: AtomicBool = AtomicBool::new(false);
 pub(super) static HOOK_PARTNER_IGNORE: AtomicBool = AtomicBool::new(false);
 static HOOK_NOCLIP_GROUND: AtomicBool = AtomicBool::new(false);
@@ -1456,6 +1457,29 @@ pub(super) unsafe extern "C" fn post_has_full_auto_gun(
             *ret_val = ptr::without_provenance_mut(1);
         }
     }
+}
+
+pub(super) fn set_auto_save_pro_field_offset(offset: u32) {
+    AUTO_SAVE_PRO_FIELD_OFFSET.store(offset, Ordering::Relaxed);
+}
+
+pub(super) unsafe extern "C" fn pre_auto_save_setting(
+    argc: c_int,
+    argv: *mut *mut c_void,
+    _arg_tys: *mut TypeDefinitionHandle,
+    _ret_addr: u64,
+) -> c_int {
+    let _perf = perf::scope("hook.save_on_pro.pre");
+    if HOOK_AUTO_SAVE_PRO.load(Ordering::Relaxed) && argc >= 2 && !argv.is_null() {
+        let offset = AUTO_SAVE_PRO_FIELD_OFFSET.load(Ordering::Relaxed);
+        let this = unsafe { *argv.add(1) };
+        if offset > 0 && !this.is_null() {
+            unsafe {
+                this.cast::<u8>().add(offset as usize).write_unaligned(1);
+            }
+        }
+    }
+    HOOK_CALL_ORIGINAL
 }
 
 pub(super) unsafe extern "C" fn post_save_on_pro(

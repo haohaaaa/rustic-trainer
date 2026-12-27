@@ -62,7 +62,8 @@ use hotkey_feedback::HotkeyFeedback;
 use windows::Win32::System::Com::{COINIT, CoInitializeEx, CoUninitialize};
 
 use inventory_misc::{
-    draw_currency_card, draw_item_adder_card, draw_items_card, draw_misc_card, draw_settings_tab,
+    draw_currency_card, draw_item_adder_card, draw_items_card, draw_minigame_helpers_card,
+    draw_misc_card, draw_settings_tab,
 };
 use overlay_3d::{
     AXIS_X_COLOR, AXIS_Y_COLOR, AXIS_Z_COLOR, AimTargetKind, GizmoDragState,
@@ -77,7 +78,8 @@ use player_weapon::{
 use stats::{TelemetryHistory, draw_mini_hud, draw_stats_tab};
 use theme::{Palette, TrainerSlider};
 use world::{
-    draw_camera_card, draw_enemies_card, draw_game_speed_card, draw_lighting_card,
+    draw_camera_card, draw_enemies_card, draw_free_cam_card, draw_game_speed_card,
+    draw_lighting_card,
     draw_mercenaries_card, draw_progression_card, draw_utilities_card,
 };
 
@@ -346,8 +348,8 @@ impl Overlay {
         lparam: i64,
         host_drawing_ui: bool,
     ) -> bool {
-        let target = self.renderer.as_ref().map_or_else(
-            || windows::Win32::Foundation::HWND(hwnd as *mut _),
+        let target = self.renderer.as_ref().map_or(
+            windows::Win32::Foundation::HWND(hwnd as *mut _),
             Dx12Renderer::hwnd,
         );
         let was_visible = self.input.is_visible();
@@ -505,8 +507,11 @@ impl Overlay {
             self.input.take_pose_hotkey_toggles();
         let (toggle_noclip_hotkey, trigger_blink_hotkey) =
             self.input.take_mobility_hotkey_triggers();
-        let (trigger_restore_health_hotkey, toggle_freeze_enemies_hotkey, trigger_quick_save_hotkey) =
-            self.input.take_utility_hotkey_triggers();
+        let (
+            trigger_restore_health_hotkey,
+            toggle_freeze_enemies_hotkey,
+            trigger_quick_save_hotkey,
+        ) = self.input.take_utility_hotkey_triggers();
         let trainer_hotkey_used = toggle_free_cam_hotkey
             || toggle_free_cam_lock_hotkey
             || toggle_hide_player_hotkey
@@ -807,9 +812,8 @@ impl Overlay {
                         }
                         HotkeySlot::QuickSave => {
                             self.display.quick_save_key = vk;
-                            self.config_feedback = Some(
-                                "Quick save hotkey updated (click Save config to persist)",
-                            );
+                            self.config_feedback =
+                                Some("Quick save hotkey updated (click Save config to persist)");
                         }
                     }
                     self.hotkey_warning = None;
@@ -991,7 +995,8 @@ impl Overlay {
                     frame.shadow.color = frame.shadow.color.gamma_multiply(window_opacity);
                 }
 
-                let default_w = default_window_width(&ctx, style, &frame, available_w, &display.language);
+                let default_w =
+                    default_window_width(&ctx, style, &frame, available_w, &display.language);
                 let default_h = (viewport_h * 0.72).clamp(460.0, (viewport_h - 96.0).max(460.0));
                 let default_x = (viewport_w - default_w - 24.0).max(24.0);
                 let default_y = ((viewport_h - default_h) * 0.5).max(32.0);
@@ -1982,7 +1987,7 @@ fn draw_contents(
 
     let lang_owned = i18n::lang_code(ui);
     let lang = lang_owned.as_str();
-    let show_health = feature_visible_loc(
+    let show_health = feature_score_loc(
         lang,
         tab,
         CategoryTab::Player,
@@ -1990,15 +1995,23 @@ fn draw_contents(
         "player health hp keep full restore",
         "health",
     );
-    let show_partner = feature_visible_loc(
+    let show_partner = feature_score_loc(
         lang,
         tab,
         CategoryTab::Player,
         query,
-        "player partner ashley luis health hp god mode invincible no damage freeze position x y z axis live drag axes animation pose step speed size scale ignore enemies kidnap rescue yaw rotation face camera beside swap each other teleport dirty wet",
+        "player partner ashley luis health hp god mode invincible no damage",
         "partner",
     );
-    let show_god_speed = feature_visible_loc(
+    let show_partner_controls = feature_score_loc(
+        lang,
+        tab,
+        CategoryTab::Player,
+        query,
+        "player partner ashley luis spawn summon control outfit costume freeze position x y z axis live drag axes animation pose step speed size scale ignore enemies kidnap rescue yaw rotation face camera beside swap each other teleport dirty wet",
+        "partner",
+    );
+    let show_god_speed = feature_score_loc(
         lang,
         tab,
         CategoryTab::Player,
@@ -2006,23 +2019,23 @@ fn draw_contents(
         "player god mode invincible no damage move speed run walk multiplier mayhem size scale tiny giant no stagger super armor anti grab parry perfect auto parry dodge evade melee on demand kick knife stomp instant stagger",
         "god",
     );
-    let show_visibility_stealth = feature_visible_loc(
+    let show_visibility_stealth = feature_score_loc(
         lang,
         tab,
         CategoryTab::Player,
         query,
-        "player partner invisible hide model outfit costume apparel visibility stealth undetectable enemy aggro holster equipped weapon gun dirty clean wet physics hair cloth chain mesh parts jacket injured danger pose lookat look at eyes head skeleton proportions body shape bodyslide shoulder width torso arm leg motion bank action voice sbnk ada ashley cha8 animation",
+        "player partner invisible hide model outfit costume apparel visibility stealth undetectable enemy aggro holster equipped weapon gun dirty clean wet physics hair cloth chain mesh parts jacket injured danger pose lookat look at eyes head skeleton proportions body shape bodyslide shoulder width torso arm leg motion bank action voice character voice languages dialogue 声音 语音 语言 对白 sbnk leon ada ashley luis cha8 animation",
         "visibility",
     );
-    let show_teleport = feature_visible_loc(
+    let show_teleport = feature_score_loc(
         lang,
         tab,
         CategoryTab::Player,
         query,
-        "player coords coordinates position teleport warp noclip fly wallhack stairs aim raycast blink dash live drag axes partner ashley swap to partner freeze x y z axis animation pose motion frame scrub bank step time scale all characters yaw rotation face camera",
+        "player coords coordinates position teleport warp noclip fly wallhack terrain support visualize slabs stairs aim raycast blink dash live drag axes partner ashley swap to partner freeze x y z axis animation pose motion frame scrub bank step time scale all characters yaw rotation face camera",
         "teleport",
     );
-    let show_waypoint = feature_visible_loc(
+    let show_waypoint = feature_score_loc(
         lang,
         tab,
         CategoryTab::Player,
@@ -2030,7 +2043,7 @@ fn draw_contents(
         "player partner waypoint marker beacon 3d ring save teleport add list",
         "waypoint",
     );
-    let show_scenes = feature_visible_loc(
+    let show_scenes = feature_score_loc(
         lang,
         tab,
         CategoryTab::Player,
@@ -2038,7 +2051,7 @@ fn draw_contents(
         "player partner scene preset bind waypoint apply capture",
         "scenes",
     );
-    let show_ammo = feature_visible_loc(
+    let show_ammo = feature_score_loc(
         lang,
         tab,
         CategoryTab::Weapon,
@@ -2046,7 +2059,7 @@ fn draw_contents(
         "weapon gun magazine refill keep full infinite ammo",
         "ammo",
     );
-    let show_weapon_feel = feature_visible_loc(
+    let show_weapon_feel = feature_score_loc(
         lang,
         tab,
         CategoryTab::Weapon,
@@ -2054,7 +2067,7 @@ fn draw_contents(
         "weapon gun recoil no recoil crosshair reticle focus fit spread laser fire rate shooting speed rapid full auto reload speed damage multiplier penetration piercing critical headshot magazine capacity",
         "weapon_feel",
     );
-    let show_durability = feature_visible_loc(
+    let show_durability = feature_score_loc(
         lang,
         tab,
         CategoryTab::Inventory,
@@ -2062,7 +2075,7 @@ fn draw_contents(
         "inventory knife melee durability repair infinite durability",
         "durability",
     );
-    let show_vest = feature_visible_loc(
+    let show_vest = feature_score_loc(
         lang,
         tab,
         CategoryTab::Inventory,
@@ -2070,7 +2083,7 @@ fn draw_contents(
         "inventory armor vest durability repair infinite vest",
         "vest",
     );
-    let show_items = feature_visible_loc(
+    let show_items = feature_score_loc(
         lang,
         tab,
         CategoryTab::Inventory,
@@ -2078,7 +2091,7 @@ fn draw_contents(
         "inventory infinite items grenades ammo herbs resources item esp upgrade all exclusive weapons merchant shop free crafting attache case xxl charms unlock refill stacks",
         "items",
     );
-    let show_currency = feature_visible_loc(
+    let show_currency = feature_score_loc(
         lang,
         tab,
         CategoryTab::Inventory,
@@ -2086,7 +2099,7 @@ fn draw_contents(
         "inventory pesetas ptas money spinels shop currency",
         "currency",
     );
-    let show_item_adder = feature_visible_loc(
+    let show_item_adder = feature_score_loc(
         lang,
         tab,
         CategoryTab::Inventory,
@@ -2094,7 +2107,7 @@ fn draw_contents(
         "inventory item adder spawner give remove delete weapon gun knife ammo herb spray grenade gunpowder rocket launcher",
         "item_adder",
     );
-    let show_game_speed = feature_visible_loc(
+    let show_game_speed = feature_score_loc(
         lang,
         tab,
         CategoryTab::World,
@@ -2102,7 +2115,7 @@ fn draw_contents(
         "world game speed time scale global speed slow fast",
         "game_speed",
     );
-    let show_enemies = feature_visible_loc(
+    let show_enemies = feature_score_loc(
         lang,
         tab,
         CategoryTab::World,
@@ -2110,7 +2123,7 @@ fn draw_contents(
         "world enemy enemies spawn spawner zealot armadura esp health bar wallhack one hit kill instant kill freeze enemies speed scale hp modifier invisible move to player kind filter",
         "enemies",
     );
-    let show_progression = feature_visible_loc(
+    let show_progression = feature_score_loc(
         lang,
         tab,
         CategoryTab::World,
@@ -2118,15 +2131,15 @@ fn draw_contents(
         "world s+ rank campaign clock play time freeze timer save count difficulty assisted standard hardcore professional game rank da dynamic difficulty action point item point kill count",
         "progression",
     );
-    let show_utilities = feature_visible_loc(
+    let show_utilities = feature_score_loc(
         lang,
         tab,
         CategoryTab::World,
         query,
-        "world quick save auto save professional skip cutscenes timeline flashlight light hide ui hud blackout pause menu screenshot",
+        "world quick save auto save autosave professional skip cutscenes comms radio wireless call timeline flashlight light hide ui hud blackout pause menu screenshot",
         "utilities",
     );
-    let show_mercenaries = feature_visible_loc(
+    let show_mercenaries = feature_score_loc(
         lang,
         tab,
         CategoryTab::World,
@@ -2134,15 +2147,23 @@ fn draw_contents(
         "world mercenaries merc timer time left spent score combo max mayhem bullet rush gauge kills",
         "mercenaries",
     );
-    let show_camera = feature_visible_loc(
+    let show_camera = feature_score_loc(
         lang,
         tab,
         CategoryTab::World,
         query,
-        "world camera fov field of view multiplier offset distance shoulder aiming always same third person rifle aim scope laser beam color rainbow sight free cam freecam fly photo mode",
+        "world camera fov field of view multiplier offset distance shoulder aiming always same third person rifle aim scope laser beam color rainbow sight",
         "camera",
     );
-    let show_lighting = feature_visible_loc(
+    let show_free_cam = feature_score_loc(
+        lang,
+        tab,
+        CategoryTab::World,
+        query,
+        "world camera free cam freecam fly photo mode lock freeze roll teleport speed sens",
+        "freecam",
+    );
+    let show_lighting = feature_score_loc(
         lang,
         tab,
         CategoryTab::World,
@@ -2150,15 +2171,23 @@ fn draw_contents(
         "world light lighting exposure ev contrast vignette brightness tonemap flashlight backlight tint range cone darkroom sun directional studio point spot place spawn debug shadow coarseness distance lantern moon star",
         "lighting",
     );
-    let show_extra_points = feature_visible_loc(
+    let show_extra_points = feature_score_loc(
         lang,
         tab,
         CategoryTab::Misc,
         query,
-        "misc extra content shop points cp bonus unlock challenge record config json loot vacuum drop item reload checkpoint vehicle god mode boat minecart jet ski shooting range gallery timer score cutscene freecam",
+        "misc extra content shop points cp bonus unlock challenge record config json",
         "misc",
     );
-    let show_sound_player = feature_visible_loc(
+    let show_minigame_helpers = feature_score_loc(
+        lang,
+        tab,
+        CategoryTab::Misc,
+        query,
+        "misc gameplay minigame helpers loot vacuum drop item reload checkpoint vehicle god mode boat minecart jet ski shooting range gallery timer score cutscene freecam",
+        "minigame_helpers",
+    );
+    let show_sound_player = feature_score_loc(
         lang,
         tab,
         CategoryTab::Misc,
@@ -2177,10 +2206,10 @@ fn draw_contents(
             "settings hotkey toggle sound audio cue scale font family segoe yahei consolas custom opacity config json save reload reset",
         );
 
-    let cards: Vec<_> = [
+    let mut scored_cards: Vec<(u32, String, FeatureCard)> = [
         (show_health, FeatureCard::Health),
         (show_partner, FeatureCard::PartnerHealth),
-        (show_partner, FeatureCard::PartnerControls),
+        (show_partner_controls, FeatureCard::PartnerControls),
         (show_god_speed, FeatureCard::GodSpeed),
         (show_visibility_stealth, FeatureCard::VisibilityStealth),
         (show_teleport, FeatureCard::Teleport),
@@ -2196,22 +2225,36 @@ fn draw_contents(
         (show_game_speed, FeatureCard::GameSpeed),
         (show_enemies, FeatureCard::Enemies),
         (show_camera, FeatureCard::Camera),
+        (show_free_cam, FeatureCard::FreeCam),
         (show_lighting, FeatureCard::Lighting),
         (show_progression, FeatureCard::Progression),
         (show_utilities, FeatureCard::Utilities),
         (show_mercenaries, FeatureCard::Mercenaries),
         (show_extra_points, FeatureCard::ExtraPoints),
+        (show_minigame_helpers, FeatureCard::MinigameHelpers),
         (show_sound_player, FeatureCard::SoundPlayer),
     ]
     .into_iter()
-    .filter_map(|(visible, card)| visible.then_some(card))
+    .filter_map(|(hit, card)| hit.map(|(s, r)| (s, r, card)))
     .collect();
+    if searching {
+        // Stable sort keeps natural category order for ties while floating best matches to top.
+        scored_cards.sort_by_key(|a| std::cmp::Reverse(a.0));
+    }
+    let card_reasons: std::collections::HashMap<FeatureCard, String> = scored_cards
+        .iter()
+        .map(|(_, reason, card)| (*card, reason.clone()))
+        .collect();
+    let cards: Vec<FeatureCard> = scored_cards.into_iter().map(|(_, _, card)| card).collect();
 
     if searching {
+        let total_matches = cards.len()
+            + usize::from(show_stats_in_search)
+            + usize::from(show_settings_in_search);
         ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new(format!(
-                    "Searching all categories for \"{}\"",
+                    "Searching all categories for \"{}\" ({total_matches})",
                     state.query.trim()
                 ))
                 .small()
@@ -2238,11 +2281,25 @@ fn draw_contents(
                         draw_section_header(ui, card.section(), prev_section.is_some());
                         prev_section = Some(card.section());
                     }
+                    let reason = if searching {
+                        card_reasons.get(&card).cloned().unwrap_or_default()
+                    } else {
+                        String::new()
+                    };
+                    set_active_match_reason(ui, reason);
                     masonry::card_scope(ui, card, |ui| card.draw(ui, state, snapshot, interactive));
+                    set_active_match_reason(ui, String::new());
                 }
             } else {
                 masonry::show(ui, column_count, &cards, |ui, card| {
+                    let reason = if searching {
+                        card_reasons.get(&card).cloned().unwrap_or_default()
+                    } else {
+                        String::new()
+                    };
+                    set_active_match_reason(ui, reason);
                     card.draw(ui, state, snapshot, interactive);
+                    set_active_match_reason(ui, String::new());
                 });
             }
 
@@ -2262,7 +2319,7 @@ fn draw_contents(
         });
 }
 
-#[derive(Clone, Copy, Debug, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum FeatureCard {
     Health,
     PartnerHealth,
@@ -2282,11 +2339,13 @@ enum FeatureCard {
     GameSpeed,
     Enemies,
     Camera,
+    FreeCam,
     Lighting,
     Progression,
     Utilities,
     Mercenaries,
     ExtraPoints,
+    MinigameHelpers,
     SoundPlayer,
 }
 
@@ -2308,11 +2367,12 @@ impl FeatureCard {
             Self::GameSpeed
             | Self::Enemies
             | Self::Camera
+            | Self::FreeCam
             | Self::Lighting
             | Self::Progression
             | Self::Utilities
             | Self::Mercenaries => "WORLD",
-            Self::ExtraPoints | Self::SoundPlayer => "MISC",
+            Self::ExtraPoints | Self::MinigameHelpers | Self::SoundPlayer => "MISC",
         }
     }
 
@@ -2340,7 +2400,10 @@ impl FeatureCard {
                     &mut state.cheats.keep_health_full,
                     &mut state.actions.set_health,
                     interactive,
-                    Some(("Restore full health", &mut state.actions.restore_full_health)),
+                    Some((
+                        "Restore full health",
+                        &mut state.actions.restore_full_health,
+                    )),
                     Some(restore_hotkey),
                 );
             }
@@ -2427,11 +2490,13 @@ impl FeatureCard {
             Self::GameSpeed => draw_game_speed_card(ui, state, snapshot, interactive),
             Self::Enemies => draw_enemies_card(ui, state, snapshot, interactive),
             Self::Camera => draw_camera_card(ui, state, snapshot, interactive),
+            Self::FreeCam => draw_free_cam_card(ui, state, snapshot, interactive),
             Self::Lighting => draw_lighting_card(ui, state, snapshot, interactive),
             Self::Progression => draw_progression_card(ui, state, snapshot, interactive),
             Self::Utilities => draw_utilities_card(ui, state, snapshot, interactive),
             Self::Mercenaries => draw_mercenaries_card(ui, state, snapshot, interactive),
             Self::ExtraPoints => draw_misc_card(ui, state, snapshot, interactive),
+            Self::MinigameHelpers => draw_minigame_helpers_card(ui, state, snapshot, interactive),
             Self::SoundPlayer => {
                 CategoryTab::Misc.card(ui, "SOUND PLAYER", |ui| {
                     if *state.sound_player_popped_out {
@@ -2612,12 +2677,7 @@ fn draw_title_bar(ui: &mut Ui, close_clicked: &mut bool) {
     ui.add_space(2.0);
 }
 
-fn draw_header(
-    ui: &mut Ui,
-    phase: Phase,
-    theme: &mut UiTheme,
-    language: &mut String,
-) {
+fn draw_header(ui: &mut Ui, phase: Phase, theme: &mut UiTheme, language: &mut String) {
     let palette = Palette::for_ui(ui);
     ui.horizontal_wrapped(|ui| {
         ui.label(
@@ -2731,7 +2791,10 @@ pub(super) fn draw_inline_hotkey_control(
                 egui::Button::new(RichText::new(i18n::t(ui, "Press key...")).color(palette.amber))
                     .stroke(Stroke::new(1.0, palette.amber)),
             )
-            .on_hover_text(i18n::t(ui, "Press any key to bind, or Esc / click to cancel"));
+            .on_hover_text(i18n::t(
+                ui,
+                "Press any key to bind, or Esc / click to cancel",
+            ));
         if resp.clicked() {
             *cancel_bind = true;
         }
@@ -2830,6 +2893,18 @@ pub(super) fn draw_section_header(ui: &mut Ui, title: &str, add_top_space: bool)
     ui.add_space(2.0);
 }
 
+fn active_match_reason(ui: &Ui) -> String {
+    ui.ctx()
+        .data(|d| d.get_temp::<String>(egui::Id::unique("trainer_card_match_reason")))
+        .unwrap_or_default()
+}
+
+fn set_active_match_reason(ui: &Ui, reason: String) {
+    ui.ctx().data_mut(|d| {
+        d.insert_temp(egui::Id::unique("trainer_card_match_reason"), reason);
+    });
+}
+
 pub(super) fn active_search_query(ui: &Ui) -> String {
     ui.ctx()
         .data(|d| d.get_temp::<String>(egui::Id::unique("trainer_search_query")))
@@ -2846,7 +2921,8 @@ pub(super) fn build_highlighted_job(
         return None;
     }
     let lower = text.to_ascii_lowercase();
-    if lower.len() != text.len() || !lower.contains(query_lower) {
+    let ranges = find_highlight_ranges(&lower, text.len(), query_lower);
+    if ranges.is_empty() {
         return None;
     }
     let base_fmt = TextFormat {
@@ -2862,9 +2938,10 @@ pub(super) fn build_highlighted_job(
     };
     let mut job = LayoutJob::default();
     let mut cursor = 0usize;
-    while let Some(pos) = lower[cursor..].find(query_lower) {
-        let start = cursor + pos;
-        let end = start + query_lower.len();
+    for (start, end) in ranges {
+        if start < cursor {
+            continue;
+        }
         if start > cursor {
             job.append(&text[cursor..start], 0.0, base_fmt.clone());
         }
@@ -2875,6 +2952,155 @@ pub(super) fn build_highlighted_job(
         job.append(&text[cursor..], 0.0, base_fmt);
     }
     Some(job)
+}
+
+fn find_highlight_ranges(lower: &str, orig_len: usize, query_lower: &str) -> Vec<(usize, usize)> {
+    if lower.len() != orig_len {
+        return Vec::new();
+    }
+    let mut ranges = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(pos) = lower[cursor..].find(query_lower) {
+        let start = cursor + pos;
+        let end = start + query_lower.len();
+        ranges.push((start, end));
+        cursor = end;
+    }
+    if !ranges.is_empty() {
+        return ranges;
+    }
+    // Compact fallback: ignore spaces/hyphens/underscores so "freecam" highlights "Free Cam"
+    // and "autosave" highlights "Auto-save".
+    let q_compact: Vec<char> = query_lower
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect();
+    if q_compact.is_empty() {
+        return Vec::new();
+    }
+    let mut t_chars = Vec::new();
+    let mut t_spans = Vec::new();
+    for (byte_idx, ch) in lower.char_indices() {
+        if ch.is_alphanumeric() {
+            t_chars.push(ch);
+            t_spans.push((byte_idx, byte_idx + ch.len_utf8()));
+        }
+    }
+    if t_chars.len() < q_compact.len() {
+        return Vec::new();
+    }
+    let mut i = 0usize;
+    while i + q_compact.len() <= t_chars.len() {
+        if t_chars[i..i + q_compact.len()] == q_compact[..] {
+            let start = t_spans[i].0;
+            let end = t_spans[i + q_compact.len() - 1].1;
+            ranges.push((start, end));
+            i += q_compact.len();
+        } else {
+            i += 1;
+        }
+    }
+    if !ranges.is_empty() {
+        return ranges;
+    }
+    // Fuzzy fallback: highlight matched letters on single words (e.g. "freecm" -> "FreeCam")
+    // or a 1-typo word/pair span (e.g. "freecan" -> "FreeCam" / "Free Cam").
+    let q_bytes = q_compact
+        .iter()
+        .filter(|c| c.is_ascii())
+        .map(|c| *c as u8)
+        .collect::<Vec<_>>();
+    if q_bytes.len() < 3 || q_bytes.len() != q_compact.len() {
+        return Vec::new();
+    }
+    let mut word_spans: Vec<(usize, usize, &[u8])> = Vec::new();
+    let mut start_opt: Option<usize> = None;
+    for (idx, b) in lower.bytes().enumerate() {
+        if b.is_ascii_alphanumeric() {
+            start_opt.get_or_insert(idx);
+        } else if let Some(s) = start_opt.take() {
+            word_spans.push((s, idx, &lower.as_bytes()[s..idx]));
+        }
+    }
+    if let Some(s) = start_opt {
+        word_spans.push((s, lower.len(), &lower.as_bytes()[s..]));
+    }
+    let q_str = String::from_utf8_lossy(&q_bytes);
+    // 1. Single-word subsequence highlight (exact matched characters).
+    for &(ws, _we, wb) in &word_spans {
+        if q_bytes.len() * 2 >= wb.len()
+            && q_bytes[0] == wb.first().copied().unwrap_or_default()
+            && let Some(hit_indices) = subsequence_indices(&q_bytes, wb)
+        {
+            for rel in hit_indices {
+                ranges.push((ws + rel, ws + rel + 1));
+            }
+            return ranges;
+        }
+    }
+    // 2. Single-word typo highlight.
+    for &(ws, we, wb) in &word_spans {
+        if typo_distance_score(&q_str, &String::from_utf8_lossy(wb), true).is_some() {
+            ranges.push((ws, we));
+            return ranges;
+        }
+    }
+    // 3. Joined 2-word subsequence/typo highlight (e.g. "freecm" -> "Free Cam", "freecem" -> "Free Cam").
+    for pair in word_spans.windows(2) {
+        let gap = &lower.as_bytes()[pair[0].1..pair[1].0];
+        if !gap.iter().all(|b| *b == b' ' || *b == b'-' || *b == b'_') {
+            continue;
+        }
+        let mut joined = Vec::with_capacity(pair[0].2.len() + pair[1].2.len());
+        joined.extend_from_slice(pair[0].2);
+        joined.extend_from_slice(pair[1].2);
+        let first_len = pair[0].2.len();
+        if q_bytes.len() * 2 >= joined.len()
+            && q_bytes[0] == joined[0]
+            && let Some(hit_indices) = subsequence_indices(&q_bytes, &joined)
+        {
+            for rel in hit_indices {
+                let abs = if rel < first_len {
+                    pair[0].0 + rel
+                } else {
+                    pair[1].0 + (rel - first_len)
+                };
+                ranges.push((abs, abs + 1));
+            }
+            return ranges;
+        }
+        let joined_str = String::from_utf8_lossy(&joined);
+        if typo_distance_score(&q_str, &joined_str, false).is_some() {
+            ranges.push((pair[0].0, pair[1].1));
+            return ranges;
+        }
+        if q_bytes.len() >= 5
+            && joined.len() > q_bytes.len()
+            && damerau_levenshtein(&q_bytes, &joined[..q_bytes.len()]) <= 1
+        {
+            let second_take = q_bytes.len().saturating_sub(first_len);
+            let end = if second_take == 0 {
+                pair[0].0 + q_bytes.len()
+            } else {
+                pair[1].0 + second_take.min(pair[1].2.len())
+            };
+            ranges.push((pair[0].0, end));
+            return ranges;
+        }
+    }
+    ranges
+}
+
+fn subsequence_indices(needle: &[u8], haystack: &[u8]) -> Option<Vec<usize>> {
+    let mut out = Vec::with_capacity(needle.len());
+    let mut ni = 0usize;
+    for (hi, &b) in haystack.iter().enumerate() {
+        if ni < needle.len() && b == needle[ni] {
+            out.push(hi);
+            ni += 1;
+        }
+    }
+    (ni == needle.len()).then_some(out)
 }
 
 pub(super) fn hl(ui: &Ui, text: &str) -> WidgetText {
@@ -2888,6 +3114,36 @@ pub(super) fn hl(ui: &Ui, text: &str) -> WidgetText {
         Some(job) => WidgetText::from(job),
         None => WidgetText::from(text),
     }
+}
+
+/// Highlights `text` normally when `query` matches it directly, or highlights the whole label
+/// when `query` matches one of its hidden semantic `aliases` (e.g. "spawn" -> "Studio Lights").
+pub(super) fn hl_alias(ui: &Ui, text: &str, aliases: &[&str]) -> WidgetText {
+    let text = i18n::tr(&i18n::lang_code(ui), text);
+    let query = active_search_query(ui);
+    if query.is_empty() {
+        return WidgetText::from(text);
+    }
+    let font_id = TextStyle::Body.resolve(ui.style());
+    if let Some(job) = build_highlighted_job(&text, &query, ui.visuals().text_color(), font_id.clone())
+    {
+        return WidgetText::from(job);
+    }
+    if aliases.iter().any(|alias| matches_query(&query, alias)) {
+        let mut job = LayoutJob::default();
+        job.append(
+            &text,
+            0.0,
+            TextFormat {
+                font_id,
+                color: Color32::from_rgb(18, 22, 28),
+                background: Color32::from_rgb(250, 210, 85),
+                ..Default::default()
+            },
+        );
+        return WidgetText::from(job);
+    }
+    WidgetText::from(text)
 }
 
 fn draw_card(
@@ -2934,6 +3190,48 @@ fn draw_card(
                                     .strong()
                                     .color(palette.bright),
                             );
+                            let reason = active_match_reason(ui);
+                            if !query.is_empty() && !reason.is_empty() {
+                                let badge_font = TextStyle::Small.resolve(ui.style());
+                                Frame::new()
+                                    .fill(palette.badge)
+                                    .stroke(Stroke::new(1.0, palette.amber.gamma_multiply(0.6)))
+                                    .inner_margin(Margin::symmetric(5, 1))
+                                    .show(ui, |ui| {
+                                        let mut job = LayoutJob::default();
+                                        job.append(
+                                            "match: ",
+                                            0.0,
+                                            TextFormat {
+                                                font_id: badge_font.clone(),
+                                                color: palette.amber,
+                                                ..Default::default()
+                                            },
+                                        );
+                                        if let Some(hl_reason) = build_highlighted_job(
+                                            &reason,
+                                            &query,
+                                            palette.amber,
+                                            badge_font.clone(),
+                                        ) {
+                                            for section in hl_reason.sections {
+                                                let text = &hl_reason.text[section.byte_range.start.0..section.byte_range.end.0];
+                                                job.append(text, 0.0, section.format);
+                                            }
+                                        } else {
+                                            job.append(
+                                                &reason,
+                                                0.0,
+                                                TextFormat {
+                                                    font_id: badge_font,
+                                                    color: palette.amber,
+                                                    ..Default::default()
+                                                },
+                                            );
+                                        }
+                                        ui.label(job);
+                                    });
+                            }
                         }
                         if let Some(badge) = badge {
                             ui.with_layout(
@@ -3042,12 +3340,16 @@ pub(super) fn draw_meter_card(
                 });
             }
             _ => {
-                ui.label(RichText::new(i18n::t(ui, "Unavailable")).color(Palette::for_ui(ui).muted));
+                ui.label(
+                    RichText::new(i18n::t(ui, "Unavailable")).color(Palette::for_ui(ui).muted),
+                );
             }
         }
 
         ui.add_space(4.0);
-        let warning_info = hotkey.as_ref().and_then(|hk| hk.warning.map(|w| (hk.slot, w)));
+        let warning_info = hotkey
+            .as_ref()
+            .and_then(|hk| hk.warning.map(|w| (hk.slot, w)));
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(interactive, |ui| {
                 if let Some((label, clicked)) = action
@@ -3264,22 +3566,22 @@ fn fold_latin_diacritics(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars().flat_map(char::to_lowercase) {
         let mapped = match ch {
-            'a' | 'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'ă' | 'ą' | 'ạ' | 'ả' | 'ấ' | 'ầ'
-            | 'ẩ' | 'ẫ' | 'ậ' | 'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' => 'a',
+            'a' | 'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'ă' | 'ą' | 'ạ' | 'ả' | 'ấ' | 'ầ' | 'ẩ'
+            | 'ẫ' | 'ậ' | 'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' => 'a',
             'c' | 'ç' | 'ć' | 'č' => 'c',
             'd' | 'đ' | 'ð' => 'd',
-            'e' | 'é' | 'è' | 'ê' | 'ë' | 'ę' | 'ě' | 'ẹ' | 'ẻ' | 'ẽ' | 'ế' | 'ề' | 'ể'
-            | 'ễ' | 'ệ' => 'e',
+            'e' | 'é' | 'è' | 'ê' | 'ë' | 'ę' | 'ě' | 'ẹ' | 'ẻ' | 'ẽ' | 'ế' | 'ề' | 'ể' | 'ễ'
+            | 'ệ' => 'e',
             'i' | 'í' | 'ì' | 'î' | 'ï' | 'ĩ' | 'ị' | 'ỉ' => 'i',
             'l' | 'ł' => 'l',
             'n' | 'ñ' | 'ń' | 'ň' => 'n',
-            'o' | 'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ø' | 'ơ' | 'ọ' | 'ỏ' | 'ố' | 'ồ' | 'ổ'
-            | 'ỗ' | 'ộ' | 'ớ' | 'ờ' | 'ở' | 'ỡ' | 'ợ' => 'o',
+            'o' | 'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ø' | 'ơ' | 'ọ' | 'ỏ' | 'ố' | 'ồ' | 'ổ' | 'ỗ'
+            | 'ộ' | 'ớ' | 'ờ' | 'ở' | 'ỡ' | 'ợ' => 'o',
             'r' | 'ř' => 'r',
             's' | 'ś' | 'š' | 'ş' => 's',
             't' | 'ť' | 'ț' => 't',
-            'u' | 'ú' | 'ù' | 'û' | 'ü' | 'ư' | 'ů' | 'ụ' | 'ủ' | 'ũ' | 'ứ' | 'ừ' | 'ử'
-            | 'ữ' | 'ự' => 'u',
+            'u' | 'ú' | 'ù' | 'û' | 'ü' | 'ư' | 'ů' | 'ụ' | 'ủ' | 'ũ' | 'ứ' | 'ừ' | 'ử' | 'ữ'
+            | 'ự' => 'u',
             'y' | 'ý' | 'ỳ' | 'ỷ' | 'ỹ' | 'ỵ' => 'y',
             'z' | 'ź' | 'ż' | 'ž' => 'z',
             'ß' => {
@@ -3294,40 +3596,118 @@ fn fold_latin_diacritics(input: &str) -> String {
 }
 
 pub(super) fn matches_query(query: &str, candidate: &str) -> bool {
+    score_query(query, candidate).is_some()
+}
+
+pub(super) fn score_query(query: &str, candidate: &str) -> Option<u32> {
     let tokens: Vec<String> = query
         .split_whitespace()
         .map(fold_latin_diacritics)
         .filter(|t| !t.is_empty())
         .collect();
     if tokens.is_empty() {
-        return true;
+        return Some(0);
     }
     let candidate_lower = fold_latin_diacritics(candidate);
     let words: Vec<&str> = candidate_lower
         .split(|c: char| !c.is_alphanumeric() && c.is_ascii())
         .filter(|w| !w.is_empty())
         .collect();
-    tokens.iter().all(|q| {
-        candidate_lower.contains(q.as_str())
-            || words.iter().any(|w| fuzzy_token_match(q, w))
-    })
+    let candidate_compact: String = candidate_lower
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect();
+    let mut total = 0u32;
+    for q in &tokens {
+        let q_compact: String = q.chars().filter(|c| c.is_alphanumeric()).collect();
+        let q_match = if q_compact.is_empty() {
+            q.as_str()
+        } else {
+            q_compact.as_str()
+        };
+        let mut best = 0u32;
+
+        for &w in &words {
+            if w == q_match {
+                best = best.max(100);
+            } else if w.starts_with(q_match) {
+                best = best.max(85);
+            } else if let Some(s) = fuzzy_word_score(q_match, w) {
+                best = best.max(s);
+            }
+        }
+        if best < 95 && q_match.len() >= 4 {
+            for pair in words.windows(2) {
+                let mut joined = String::with_capacity(pair[0].len() + pair[1].len());
+                joined.push_str(pair[0]);
+                joined.push_str(pair[1]);
+                if joined == q_match {
+                    best = best.max(95);
+                } else if let Some(s) = typo_distance_score(q_match, &joined, false) {
+                    best = best.max(s.saturating_sub(5));
+                }
+            }
+        }
+        if best < 70
+            && (candidate_lower.contains(q.as_str())
+                || (!q_compact.is_empty() && candidate_compact.contains(q_compact.as_str())))
+        {
+            best = best.max(70);
+        }
+        if best == 0 {
+            return None;
+        }
+        total += best;
+    }
+    Some(total)
 }
 
-fn fuzzy_token_match(query: &str, word: &str) -> bool {
+fn typo_distance_score(query: &str, word: &str, allow_prefix: bool) -> Option<u32> {
     if !query.is_ascii() || !word.is_ascii() {
-        return false;
+        return None;
     }
     let q = query.as_bytes();
     let w = word.as_bytes();
-    if q.len() >= 3 && q[0] == w.first().copied().unwrap_or_default() && is_subsequence(q, w) {
-        return true;
-    }
     let max_dist = match q.len() {
-        4..=6 => 1,
-        7.. => 2,
-        _ => return false,
+        4..=7 => 1,
+        8.. => 2,
+        _ => return None,
     };
-    q.len().abs_diff(w.len()) <= max_dist && levenshtein(q, w) <= max_dist
+    if q.len().abs_diff(w.len()) <= max_dist {
+        let dist = damerau_levenshtein(q, w);
+        if dist == 1 {
+            return Some(60);
+        }
+        if dist == 2 && max_dist >= 2 {
+            return Some(42);
+        }
+    }
+    if allow_prefix && q.len() >= 4 && w.len() > q.len() && damerau_levenshtein(q, &w[..q.len()]) <= 1
+    {
+        return Some(48);
+    }
+    None
+}
+
+fn fuzzy_word_score(query: &str, word: &str) -> Option<u32> {
+    if let Some(s) = typo_distance_score(query, word, true) {
+        return Some(s);
+    }
+    if !query.is_ascii() || !word.is_ascii() {
+        return None;
+    }
+    let q = query.as_bytes();
+    let w = word.as_bytes();
+    // Single-word subsequence only (e.g. "fcam" -> "freecam"), requiring >= 50% coverage so
+    // distant unrelated words cannot match accidentally.
+    if q.len() >= 3
+        && q.len() * 2 >= w.len()
+        && q[0] == w.first().copied().unwrap_or_default()
+        && is_subsequence(q, w)
+    {
+        return Some(30);
+    }
+    None
 }
 
 fn is_subsequence(needle: &[u8], haystack: &[u8]) -> bool {
@@ -3340,18 +3720,25 @@ fn is_subsequence(needle: &[u8], haystack: &[u8]) -> bool {
     i == needle.len()
 }
 
-fn levenshtein(a: &[u8], b: &[u8]) -> usize {
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    let mut curr = vec![0; b.len() + 1];
+fn damerau_levenshtein(a: &[u8], b: &[u8]) -> usize {
+    let n = b.len();
+    let mut prev_prev = vec![0usize; n + 1];
+    let mut prev: Vec<usize> = (0..=n).collect();
+    let mut curr = vec![0usize; n + 1];
     for (i, &ca) in a.iter().enumerate() {
         curr[0] = i + 1;
         for (j, &cb) in b.iter().enumerate() {
             let cost = usize::from(ca != cb);
-            curr[j + 1] = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
+            let mut best = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
+            if i > 0 && j > 0 && ca == b[j - 1] && a[i - 1] == cb {
+                best = best.min(prev_prev[j - 1] + 1);
+            }
+            curr[j + 1] = best;
         }
+        std::mem::swap(&mut prev_prev, &mut prev);
         std::mem::swap(&mut prev, &mut curr);
     }
-    prev[b.len()]
+    prev[n]
 }
 
 #[cfg(test)]
@@ -3367,21 +3754,60 @@ fn feature_visible(
     active_tab == CategoryTab::All || active_tab == feature_category
 }
 
-fn feature_visible_loc(
+fn best_matched_term(query: &str, candidate: &str) -> Option<String> {
+    let token = query
+        .split_whitespace()
+        .map(fold_latin_diacritics)
+        .find(|t| !t.is_empty())?;
+    let lower = fold_latin_diacritics(candidate);
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric() && c.is_ascii())
+        .filter(|w| !w.is_empty())
+        .collect();
+    if let Some(&w) = words.iter().find(|&&w| w == token) {
+        return Some(w.to_string());
+    }
+    if let Some(&w) = words.iter().find(|&&w| w.starts_with(&token)) {
+        return Some(w.to_string());
+    }
+    for pair in words.windows(2) {
+        let mut joined = String::with_capacity(pair[0].len() + pair[1].len());
+        joined.push_str(pair[0]);
+        joined.push_str(pair[1]);
+        if joined == token || typo_distance_score(&token, &joined, false).is_some() {
+            return Some(format!("{} {}", pair[0], pair[1]));
+        }
+    }
+    words
+        .iter()
+        .find(|&&w| fuzzy_word_score(&token, w).is_some())
+        .map(|&w| w.to_string())
+        .or_else(|| lower.contains(&token).then_some(token))
+}
+
+fn feature_score_loc(
     lang: &str,
     active_tab: CategoryTab,
     feature_category: CategoryTab,
     query: &str,
     keywords: &str,
     search_key: &str,
-) -> bool {
+) -> Option<(u32, String)> {
     if !query.trim().is_empty() {
-        return matches_query(query, keywords)
-            || i18n::search_aliases(lang, search_key)
-                .iter()
-                .any(|kw| matches_query(query, kw));
+        let mut best: Option<(u32, String)> = score_query(query, keywords)
+            .map(|s| (s, best_matched_term(query, keywords).unwrap_or_default()));
+        for kw in i18n::search_aliases(lang, search_key) {
+            if let Some(s) = score_query(query, &kw) {
+                let reason = best_matched_term(query, &kw).unwrap_or(kw);
+                if best.as_ref().is_none_or(|(cur, _)| s > *cur) {
+                    best = Some((s, reason));
+                }
+            }
+        }
+        return best;
     }
-    active_tab == CategoryTab::All || active_tab == feature_category
+    (active_tab == CategoryTab::All || active_tab == feature_category)
+        .then_some((0, String::new()))
 }
 
 #[cfg(test)]
@@ -3542,11 +3968,13 @@ mod tests {
             FeatureCard::GameSpeed,
             FeatureCard::Enemies,
             FeatureCard::Camera,
+            FeatureCard::FreeCam,
             FeatureCard::Lighting,
             FeatureCard::Progression,
             FeatureCard::Utilities,
             FeatureCard::Mercenaries,
             FeatureCard::ExtraPoints,
+            FeatureCard::MinigameHelpers,
             FeatureCard::SoundPlayer,
         ];
         let mut overflowing = Vec::new();
@@ -3731,6 +4159,17 @@ mod tests {
         assert!(matches_query("infinate", "weapon infinite ammo"));
         assert!(matches_query("wudii", "wudi"));
         assert!(matches_query("god invincble", "player god mode invincible"));
+        assert!(matches_query("terra", "noclip terrain support"));
+        assert!(matches_query("terrian", "noclip terrain support"));
+        assert!(matches_query("terai", "noclip terrain support"));
+        assert!(matches_query("atuo", "world auto save professional"));
+        assert!(matches_query("autosave", "world auto save professional"));
+        assert!(matches_query("autosve", "world auto save professional"));
+        assert!(matches_query("freecan", "world camera free cam freecam"));
+        assert!(matches_query("freecem", "world camera free cam freecam"));
+        assert!(!matches_query("freecem", "player partner freeze position"));
+        assert!(!matches_query("freecan", "inventory free crafting attache case"));
+        assert!(super::find_highlight_ranges("free camera", 11, "freecem") == vec![(0, 8)]);
         assert!(matches_query("bat tu", "Bất tử"));
         assert!(matches_query("municion", "Munición infinita"));
         assert!(matches_query("predkosc", "Prędkość gry"));
@@ -3866,7 +4305,10 @@ mod tests {
         };
 
         let mut raw = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(1920.0, 1080.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                Vec2::new(1920.0, 1080.0),
+            )),
             ..Default::default()
         };
         let mut widths = Vec::new();

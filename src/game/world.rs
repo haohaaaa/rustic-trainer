@@ -16,7 +16,8 @@ pub struct ItemEspEntry {
 use super::hooks::{
     is_blocking_game_keyboard, is_waypoint_beacon_active, post_block_gui_or_command_input,
     post_block_keyboard_bool, post_block_mouse_button, post_melee_on_demand,
-    post_melee_target_type, post_noclip_ground, post_save_on_pro, pre_melee_on_demand,
+    post_melee_target_type, post_noclip_ground, post_save_on_pro, pre_auto_save_setting,
+    pre_melee_on_demand, set_auto_save_pro_field_offset,
     pre_melee_target_type,
 };
 use super::*;
@@ -401,7 +402,15 @@ pub(super) struct ConvenienceTargets {
     pub(super) timeline_list_count: Option<Method>,
     pub(super) timeline_list_item: Option<Method>,
     pub(super) timeline_get_flow_no: Option<Method>,
+    pub(super) timeline_identifier_field: Option<Field>,
+    pub(super) timeline_id_value_field: Option<Field>,
     pub(super) timeline_skip: Option<Method>,
+    pub(super) event_pause_skip_hooked: bool,
+    pub(super) eps_open_param_field: Option<Field>,
+    pub(super) eps_event_type_field: Option<Field>,
+    pub(super) eps_curr_mode: Option<Method>,
+    pub(super) eps_can_skip: Option<Method>,
+    pub(super) eps_exit_conv_skip: Option<Method>,
     pub(super) char_get_kind_id: Option<Method>,
     pub(super) notify_light_switch: Option<Method>,
     pub(super) get_main_camera: Option<Method>,
@@ -429,6 +438,7 @@ pub(super) struct ConvenienceTargets {
     pub(super) gui_get_open_close_data: Option<Method>,
     pub(super) gui_get_curr_active_input_level: Option<Method>,
     pub(super) gui_is_open: Option<Method>,
+    pub(super) gui_is_mouse_pointer_disp: Option<Method>,
     pub(super) go_get_time_scale: Option<Method>,
     pub(super) go_set_time_scale: Option<Method>,
     pub(super) transform_get_local_scale: Option<Method>,
@@ -501,6 +511,29 @@ pub(super) struct ConvenienceTargets {
     terrain_raycast: Option<TerrainRaycast>,
 }
 
+static ACTIVE_EVENT_PAUSE_SKIP_ADDR: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+static LAST_SKIPPED_OPEN_PARAM_ADDR: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+unsafe extern "C" fn pre_event_pause_skip_late_update(
+    argc: std::ffi::c_int,
+    argv: *mut *mut std::ffi::c_void,
+    _arg_tys: *mut crate::abi::TypeDefinitionHandle,
+    _ret_addr: u64,
+) -> std::ffi::c_int {
+    if argc >= 2 && !argv.is_null() {
+        let this = unsafe { *argv.add(1) };
+        if !this.is_null() {
+            ACTIVE_EVENT_PAUSE_SKIP_ADDR.store(
+                this.expose_provenance(),
+                std::sync::atomic::Ordering::Release,
+            );
+        }
+    }
+    0 // REFRAMEWORK_HOOK_CALL_ORIGINAL
+}
+
 impl ConvenienceTargets {
     pub(super) fn resolve(api: Api) -> Self {
         let auto_save_pro_hooked = api
@@ -508,6 +541,17 @@ impl ConvenienceTargets {
             .ok()
             .and_then(|method| api.add_hook(method, None, Some(post_save_on_pro), false))
             .is_some();
+        if let Some(offset) = api
+            .field(AUTO_SAVE_SETTING, c"_SaveOnPro", c"System.Boolean")
+            .and_then(|field| api.field_offset_from_base(field))
+        {
+            set_auto_save_pro_field_offset(offset);
+            for method_name in [c"onHitAutoSave", c"triggerProcess"] {
+                if let Ok(method) = api.method(AUTO_SAVE_SETTING, method_name, c"System.Void", 0) {
+                    let _ = api.add_hook(method, Some(pre_auto_save_setting), None, false);
+                }
+            }
+        }
 
         if let Ok(get_ground) = api.method(
             VIA_CHARACTER_CONTROLLER,
@@ -649,6 +693,19 @@ impl ConvenienceTargets {
             }
         }
 
+        let event_pause_skip_hooked = api
+            .method(
+                c"chainsaw.EventPauseSkipGuiBehavior",
+                c"lateUpdateOnActive",
+                c"System.Void",
+                0,
+            )
+            .ok()
+            .and_then(|method| {
+                api.add_hook(method, Some(pre_event_pause_skip_late_update), None, false)
+            })
+            .is_some();
+
         Self {
             save_args_ctor: api
                 .method(GAME_SAVE_REQUEST_ARGS, c".ctor", c"System.Void", 0)
@@ -681,12 +738,57 @@ impl ConvenienceTargets {
             timeline_get_flow_no: api
                 .method(TIMELINE_PLAYER_INFO, c"get_FlowNo", c"System.Int32", 0)
                 .ok(),
+            timeline_identifier_field: api.field(
+                c"chainsaw.AppEventPlayerInfo",
+                c"_Identifier",
+                c"chainsaw.AppEventDefine.Identifier",
+            ),
+            timeline_id_value_field: api.field(
+                c"chainsaw.AppEventDefine.Identifier",
+                c"_ID",
+                c"System.UInt16",
+            ),
             timeline_skip: api
                 .method(
                     TIMELINE_EVENT_MANAGER,
                     c"skipTimelineEvent(System.Object, System.Int32, System.Action, System.Action)",
                     c"System.Boolean",
                     4,
+                )
+                .ok(),
+            event_pause_skip_hooked,
+            eps_open_param_field: api.field(
+                c"chainsaw.EventPauseSkipGuiBehavior",
+                c"_OpenParam",
+                c"chainsaw.EventPauseSkipGuiBehavior.OpenParam",
+            ),
+            eps_event_type_field: api.field(
+                c"chainsaw.EventPauseSkipGuiBehavior.OpenParam",
+                c"eventType",
+                c"chainsaw.EventPauseSkipGuiBehavior.EventType",
+            ),
+            eps_curr_mode: api
+                .method(
+                    c"chainsaw.EventPauseSkipGuiBehavior",
+                    c"get_CurrMode",
+                    c"chainsaw.EventPauseSkipGuiBehavior.ModeType",
+                    0,
+                )
+                .ok(),
+            eps_can_skip: api
+                .method(
+                    c"chainsaw.EventPauseSkipGuiBehavior",
+                    c"canSkip",
+                    c"System.Boolean",
+                    0,
+                )
+                .ok(),
+            eps_exit_conv_skip: api
+                .method(
+                    c"chainsaw.EventPauseSkipGuiBehavior",
+                    c"exitConvSkip",
+                    c"System.Boolean",
+                    0,
                 )
                 .ok(),
             char_get_kind_id: api
@@ -826,6 +928,14 @@ impl ConvenienceTargets {
                 .ok(),
             gui_is_open: api
                 .method(GUI_MANAGER, c"isOpenGui(chainsaw.GuiType, chainsaw.RenderOutputType)", c"System.Boolean", 2)
+                .ok(),
+            gui_is_mouse_pointer_disp: api
+                .method(
+                    GUI_MANAGER,
+                    c"isMousePointerDispGui(chainsaw.RenderOutputType, via.hid.GamePadButton)",
+                    c"System.Boolean",
+                    2,
+                )
                 .ok(),
             go_get_time_scale: api
                 .method(VIA_GAME_OBJECT, c"get_TimeScale", c"System.Single", 0)
@@ -1353,11 +1463,21 @@ impl ConvenienceTargets {
     }
 
     pub(super) fn skip_cutscenes_available(&self) -> bool {
+        let has_id = self.timeline_get_flow_no.is_some()
+            || (self.timeline_identifier_field.is_some() && self.timeline_id_value_field.is_some());
         self.timeline_list_field.is_some()
             && self.timeline_list_count.is_some()
             && self.timeline_list_item.is_some()
-            && self.timeline_get_flow_no.is_some()
+            && has_id
             && self.timeline_skip.is_some()
+    }
+
+    pub(super) fn skip_comms_available(&self) -> bool {
+        self.event_pause_skip_hooked
+            && self.eps_open_param_field.is_some()
+            && self.eps_event_type_field.is_some()
+            && self.eps_can_skip.is_some()
+            && self.eps_exit_conv_skip.is_some()
     }
 
     pub(super) fn flashlight_available(&self) -> bool {
@@ -1698,6 +1818,9 @@ impl Game {
         if settings.auto_skip_cutscenes || actions.skip_cutscene_now {
             self.skip_active_cutscenes(api);
         }
+        if settings.auto_skip_comms || actions.skip_comms_now {
+            self.skip_active_comms(api, actions.skip_comms_now);
+        }
         if is_blocking_game_keyboard()
             && let Some(op_stop) = self.convenience.request_operation_stop
             && let Some(manager) = api.singleton(CHARACTER_MANAGER)
@@ -1732,13 +1855,28 @@ impl Game {
         }
     }
 
+    fn timeline_event_id(&self, api: Api, info: Object) -> Option<i32> {
+        if let (Some(id_field), Some(val_field)) = (
+            self.convenience.timeline_identifier_field,
+            self.convenience.timeline_id_value_field,
+        ) && let Some(identifier) = api.object_field(id_field, info)
+            && let Some(event_id) = api.u16_field(val_field, identifier)
+            && event_id != 0
+        {
+            return Some(i32::from(event_id));
+        }
+        self.convenience
+            .timeline_get_flow_no
+            .and_then(|get_flow| api.integer(get_flow, info))
+            .filter(|&flow_no| flow_no != 0)
+    }
+
     pub(super) fn is_timeline_event_active(&self, api: Api) -> bool {
-        let (Some(manager), Some(list_field), Some(get_count), Some(get_item), Some(get_flow)) = (
+        let (Some(manager), Some(list_field), Some(get_count), Some(get_item)) = (
             api.singleton(TIMELINE_EVENT_MANAGER),
             self.convenience.timeline_list_field,
             self.convenience.timeline_list_count,
             self.convenience.timeline_list_item,
-            self.convenience.timeline_get_flow_no,
         ) else {
             return false;
         };
@@ -1750,7 +1888,7 @@ impl Game {
         };
         for index in 0..count.clamp(0, 64) {
             if let Some(info) = api.object_with_i32(get_item, list, index)
-                && api.integer(get_flow, info).is_some_and(|flow| flow != 0)
+                && self.timeline_event_id(api, info).is_some()
             {
                 return true;
             }
@@ -1759,22 +1897,13 @@ impl Game {
     }
 
     pub(super) fn skip_active_cutscenes(&self, api: Api) {
-        let (
-            Some(manager),
-            Some(list_field),
-            Some(get_count),
-            Some(get_item),
-            Some(get_flow),
-            Some(skip_fn),
-        ) = (
+        let (Some(manager), Some(list_field), Some(get_count), Some(get_item), Some(skip_fn)) = (
             api.singleton(TIMELINE_EVENT_MANAGER),
             self.convenience.timeline_list_field,
             self.convenience.timeline_list_count,
             self.convenience.timeline_list_item,
-            self.convenience.timeline_get_flow_no,
             self.convenience.timeline_skip,
-        )
-        else {
+        ) else {
             return;
         };
         let Some(list) = api.object_field(list_field, manager) else {
@@ -1785,11 +1914,59 @@ impl Game {
         };
         for index in 0..count.max(0) {
             if let Some(info) = api.object_with_i32(get_item, list, index)
-                && let Some(flow_no) = api.integer(get_flow, info)
-                && flow_no != 0
+                && let Some(event_id) = self.timeline_event_id(api, info)
             {
-                let _ = api.call_skip_timeline(skip_fn, manager, flow_no);
+                let skipped = api.call_skip_timeline(skip_fn, manager, event_id);
+                if skipped == Some(true) {
+                    api.log_str(&format!(
+                        "Cutscene skip: requested skipTimelineEvent({event_id})."
+                    ));
+                }
             }
+        }
+    }
+
+    pub(super) fn skip_active_comms(&self, api: Api, force_now: bool) {
+        // EventPauseSkipGuiBehavior.EventType::Conv == 2, ModeType::PreClose == 5.
+        const EVENT_TYPE_CONV: i32 = 2;
+        const MODE_PRE_CLOSE: i32 = 5;
+
+        let addr = ACTIVE_EVENT_PAUSE_SKIP_ADDR.swap(0, std::sync::atomic::Ordering::AcqRel);
+        if addr == 0 {
+            return;
+        }
+        let Some(behavior) = Object::from_handle(std::ptr::with_exposed_provenance_mut(addr)) else {
+            return;
+        };
+        let (Some(op_field), Some(et_field), Some(can_skip), Some(exit_conv_skip)) = (
+            self.convenience.eps_open_param_field,
+            self.convenience.eps_event_type_field,
+            self.convenience.eps_can_skip,
+            self.convenience.eps_exit_conv_skip,
+        ) else {
+            return;
+        };
+        let Some(open_param) = api.object_field(op_field, behavior) else {
+            return;
+        };
+        if api.i32_field(et_field, open_param) != Some(EVENT_TYPE_CONV) {
+            return;
+        }
+        if let Some(get_mode) = self.convenience.eps_curr_mode
+            && api.integer(get_mode, behavior) == Some(MODE_PRE_CLOSE)
+        {
+            return;
+        }
+        if api.boolean(can_skip, behavior) != Some(true) {
+            return;
+        }
+        let op_addr = open_param.addr();
+        let prev = LAST_SKIPPED_OPEN_PARAM_ADDR.load(std::sync::atomic::Ordering::Relaxed);
+        if (force_now || prev != op_addr)
+            && api.boolean(exit_conv_skip, behavior) == Some(true)
+        {
+            LAST_SKIPPED_OPEN_PARAM_ADDR.store(op_addr, std::sync::atomic::Ordering::Relaxed);
+            api.log(c"Comms skip: called EventPauseSkipGuiBehavior.exitConvSkip().");
         }
     }
 
