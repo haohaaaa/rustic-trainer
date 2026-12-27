@@ -103,7 +103,6 @@ If `rz-ghidra` is installed (C++ Ghidra decompiler plugin, no Java required), us
 - **LLDB (`lldb`) / GDB (`gdb`) — CLI debugging fallback.** When Windows SDK `cdb.exe` is not installed, `lldb` (LLVM) or `gdb` (MinGW) can attach to a PID or inspect dumps from PowerShell (`lldb -p <PID> -b -o "bt all" -o "detach"`).
 - **x64dbg / x32dbg — Windows interactive & MCP debugging.** For autonomous agent control (breakpoints, stepping, register/memory inspection), pair with an x64dbg MCP plugin such as `duty1g/x64dbg-mcp-server`.
 - **Frida (`frida` / `frida-ps` / `frida-trace`) — runtime memory scanning & hooking.** Useful for dynamic memory reads/writes, AOB scanning, and function hooks without Cheat Engine; can be driven via REA's Frida tools, standalone `frida-tools` CLI, or `0xhackerfren/frida-game-hacking-mcp`.
-- **Ghidra (`ghidraRun` / `analyzeHeadless`) — heavy full-suite decompiler.** Optional when `rizin` (`rz-ghidra`) or REA already covers the target; can be uninstalled (`scoop uninstall ghidra`) to save disk/Java overhead if not needed.
 
 ### Managed assemblies (C# / .NET)
 
@@ -114,7 +113,7 @@ If `rz-ghidra` is installed (C++ Ghidra decompiler plugin, no Java required), us
 
 ```powershell
 # Core native & managed RE tools via Scoop (requires `main` and `extras` buckets)
-scoop install rizin llvm mingw upx file x64dbg dnspyex ghidra
+scoop install rizin llvm mingw upx file x64dbg dnspyex
 
 # Global Frida CLI (`frida`, `frida-ps`, `frida-trace`, etc.) via uv
 uv tool install frida-tools
@@ -157,7 +156,11 @@ Use `screenshot` for the game frame, or `screenshot --ui` to include the Trainer
 
 ## REA
 
-Use REA with the matching DLL or executable when source and TDB metadata leave behavior unresolved. For an archived release, record the build and file hash and preserve the original when making an analysis copy. In the REA tools, use `open_binary`, then `search_strings` and `xrefs` to find a lead. Use `resolve_containing_procedure`, `procedure_pseudo_code` or `inspect_analysis_view` for the specific code path. Use `export_evidence_bundle` to preserve findings beyond the current REA session.
+Use REA with the matching DLL or executable when source and TDB metadata leave behavior unresolved. For an archived release, record the build and file hash and preserve the original when making an analysis copy. This repository does not require a standalone Ghidra or Java installation for REA: use `execute_rizin_command` (or `cutter_command` for an active Cutter session) backed by `rizin` and `rz-ghidra` (with `SLEIGHHOME` pointing to `rz_ghidra_sleigh`) to inspect strings, xrefs, disassembly, and decompiled pseudocode:
+
+- Find leads: `aaa; iz~keyword; axt <addr>`
+- Function metadata, disassembly, and call graph: `afi`, `pdf`, `agcj`
+- Decompile with `rz-ghidra`: `pdg` (readable C) or `pdgj` (JSON)
 
 ## Core hot reload
 
