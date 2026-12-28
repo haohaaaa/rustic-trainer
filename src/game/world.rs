@@ -17,8 +17,7 @@ use super::hooks::{
     is_blocking_game_keyboard, is_waypoint_beacon_active, post_block_gui_or_command_input,
     post_block_keyboard_bool, post_block_mouse_button, post_melee_on_demand,
     post_melee_target_type, post_noclip_ground, post_save_on_pro, pre_auto_save_setting,
-    pre_melee_on_demand, set_auto_save_pro_field_offset,
-    pre_melee_target_type,
+    pre_melee_on_demand, pre_melee_target_type, set_auto_save_pro_field_offset,
 };
 use super::*;
 
@@ -1935,7 +1934,8 @@ impl Game {
         if addr == 0 {
             return;
         }
-        let Some(behavior) = Object::from_handle(std::ptr::with_exposed_provenance_mut(addr)) else {
+        let Some(behavior) = Object::from_handle(std::ptr::with_exposed_provenance_mut(addr))
+        else {
             return;
         };
         let (Some(op_field), Some(et_field), Some(can_skip), Some(exit_conv_skip)) = (
@@ -1962,9 +1962,7 @@ impl Game {
         }
         let op_addr = open_param.addr();
         let prev = LAST_SKIPPED_OPEN_PARAM_ADDR.load(std::sync::atomic::Ordering::Relaxed);
-        if (force_now || prev != op_addr)
-            && api.boolean(exit_conv_skip, behavior) == Some(true)
-        {
+        if (force_now || prev != op_addr) && api.boolean(exit_conv_skip, behavior) == Some(true) {
             LAST_SKIPPED_OPEN_PARAM_ADDR.store(op_addr, std::sync::atomic::Ordering::Relaxed);
             api.log(c"Comms skip: called EventPauseSkipGuiBehavior.exitConvSkip().");
         }

@@ -771,7 +771,13 @@ impl Api {
         self.invoke(method, object, &mut args).map(|_| ())
     }
 
-    pub fn call_object_object(self, method: Method, object: Object, a: Object, b: Object) -> Option<()> {
+    pub fn call_object_object(
+        self,
+        method: Method,
+        object: Object,
+        a: Object,
+        b: Object,
+    ) -> Option<()> {
         let mut args = [a.0.cast(), b.0.cast()];
         self.invoke(method, object, &mut args).map(|_| ())
     }

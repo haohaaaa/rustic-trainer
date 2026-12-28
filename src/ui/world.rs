@@ -341,10 +341,7 @@ pub(super) fn draw_utilities_card(
             }
             ui.add_enabled(
                 skip_comms_enabled,
-                egui::Checkbox::new(
-                    &mut state.cheats.auto_skip_comms,
-                    hl(ui, "Auto-skip comms"),
-                ),
+                egui::Checkbox::new(&mut state.cheats.auto_skip_comms, hl(ui, "Auto-skip comms")),
             );
             ui.separator();
             ui.add_enabled(
@@ -464,7 +461,7 @@ pub(super) fn draw_enemies_card(
                                 continue;
                             }
                             if !query.is_empty()
-                                && !name.to_lowercase().contains(&query)
+                                && !super::matches_query(&query, name)
                                 && !code.contains(&query)
                             {
                                 continue;
@@ -1274,13 +1271,11 @@ pub(super) fn draw_lighting_card(
             let count = snapshot.studio_light_count;
             let can_spawn = count < MAX_STUDIO_LIGHTS;
             ui.horizontal_wrapped(|ui| {
-                ui.label(
-                    super::hl_alias(
-                        ui,
-                        &format!("Studio Lights ({count}/{MAX_STUDIO_LIGHTS})"),
-                        &["spawn", "place", "add light", "create light"],
-                    ),
-                );
+                ui.label(super::hl_alias(
+                    ui,
+                    &format!("Studio Lights ({count}/{MAX_STUDIO_LIGHTS})"),
+                    &["spawn", "place", "add light", "create light"],
+                ));
                 if ui
                     .add_enabled(can_spawn, egui::Button::new("+ Point (Cam)"))
                     .clicked()

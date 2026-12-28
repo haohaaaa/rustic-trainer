@@ -36,6 +36,8 @@ mod pack;
 #[cfg(all(feature = "core", not(feature = "loader")))]
 mod screenshot;
 #[cfg(all(feature = "core", not(feature = "loader")))]
+mod search;
+#[cfg(all(feature = "core", not(feature = "loader")))]
 mod sound;
 #[cfg(all(feature = "core", not(feature = "loader")))]
 mod terrain;

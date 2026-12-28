@@ -239,7 +239,7 @@ fn draw_dialogue(ui: &mut Ui, view: &SoundPlayerView, query: &str, actions: &mut
     let rows: Vec<_> = catalog
         .entries
         .iter()
-        .filter(|entry| entry.label.to_lowercase().contains(query) || entry.guid.contains(query))
+        .filter(|entry| super::matches_query(query, &entry.label) || entry.guid.contains(query))
         .collect();
     if rows.is_empty() {
         ui.label("No matching dialogue");
@@ -284,7 +284,7 @@ fn draw_ambience(ui: &mut Ui, view: &SoundPlayerView, query: &str, actions: &mut
         .iter()
         .enumerate()
         .filter(|(_, entry)| {
-            entry.emitter.to_lowercase().contains(query)
+            super::matches_query(query, &entry.emitter)
                 || entry.trigger.to_string().contains(query)
                 || entry.event.to_string().contains(query)
         })
@@ -369,7 +369,7 @@ fn draw_menu(ui: &mut Ui, view: &SoundPlayerView, query: &str, actions: &mut Act
     let mut any_match = false;
     for sound in MenuSound::ALL {
         let id = sound.gui_id();
-        if !sound.label().to_lowercase().contains(query) && !id.to_string().contains(query) {
+        if !super::matches_query(query, sound.label()) && !id.to_string().contains(query) {
             continue;
         }
         any_match = true;
@@ -407,7 +407,7 @@ fn draw_sfx(
             let previewable = !entry.muted;
             (!previewable_only || previewable)
                 && (query.is_empty()
-                    || entry.name().to_lowercase().contains(query)
+                    || super::matches_query(query, entry.name())
                     || entry.trigger_id.to_string().contains(query)
                     || entry.event_id.to_string().contains(query))
         })

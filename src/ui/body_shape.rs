@@ -167,7 +167,7 @@ fn draw_bone_editor(ui: &mut Ui, shape: &mut BodyShape, bones: &[String]) {
         .iter()
         .filter(|name| {
             (!editor.edited_only || shape.bones.contains_key(name.as_str()))
-                && name.to_ascii_lowercase().contains(&query)
+                && super::matches_query(&query, name)
         })
         .collect();
     if !matching.iter().any(|name| **name == editor.selected) {

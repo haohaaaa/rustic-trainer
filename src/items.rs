@@ -349,8 +349,7 @@ pub fn matches_item_filter(item: &CatalogItem, category: ItemCategory, query: &s
     if trimmed.is_empty() {
         return true;
     }
-    let lowered = trimmed.to_ascii_lowercase();
-    item.name.to_ascii_lowercase().contains(&lowered) || item.id.to_string().contains(trimmed)
+    crate::search::matches_query(trimmed, item.name) || item.id.to_string().contains(trimmed)
 }
 
 #[cfg(test)]

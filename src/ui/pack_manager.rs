@@ -1033,7 +1033,7 @@ fn pick_part_for_slot(
                         continue;
                     }
                     if !matches_filter(choice.pack, &needle)
-                        && !choice.name.to_lowercase().contains(&needle)
+                        && !super::matches_query(&needle, choice.name)
                     {
                         continue;
                     }

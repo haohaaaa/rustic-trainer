@@ -1728,7 +1728,7 @@ pub(super) fn draw_motion_player_body(
                                 if !q.is_empty() {
                                     let id_str = format!("{}:{}", fav.bank_id, fav.motion_id);
                                     let mid_str = format!("{}", fav.motion_id);
-                                    if !fav.name.to_lowercase().contains(&q)
+                                    if !super::matches_query(&q, &fav.name)
                                         && !id_str.contains(&q)
                                         && mid_str != q
                                     {
@@ -1794,7 +1794,7 @@ pub(super) fn draw_motion_player_body(
                                 if !q.is_empty() {
                                     let id_str = format!("{}:{}", entry.bank_id, entry.motion_id);
                                     let mid_str = format!("{}", entry.motion_id);
-                                    if !entry.name.to_lowercase().contains(&q)
+                                    if !super::matches_query(&q, &entry.name)
                                         && !id_str.contains(&q)
                                         && mid_str != q
                                     {
@@ -2364,11 +2364,11 @@ pub(super) fn draw_mesh_parts_body(
             || labels
                 .object
                 .as_ref()
-                .is_some_and(|n| n.to_lowercase().contains(&query))
+                .is_some_and(|n| super::matches_query(&query, n))
             || labels
                 .materials
                 .iter()
-                .any(|n| n.to_lowercase().contains(&query));
+                .any(|n| super::matches_query(&query, n));
         let matches_id = |id: u8| {
             let num = format!("{id}");
             query == num || query == format!("p{num}") || query == format!("part {num}")

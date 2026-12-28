@@ -189,11 +189,7 @@ impl ExtrasMethods {
             cleanup_arg_ctor: api
                 .method(GAME_STATE_CLEANUP_ARG, c".ctor", c"System.Void", 0)
                 .ok(),
-            cleanup_arg_next_state: api.field(
-                GAME_STATE_CLEANUP_ARG,
-                c"NextState",
-                c"System.Type",
-            ),
+            cleanup_arg_next_state: api.field(GAME_STATE_CLEANUP_ARG, c"NextState", c"System.Type"),
             cleanup_arg_reset: api.field(GAME_STATE_CLEANUP_ARG, c"Reset", c"System.Boolean"),
         }
     }
@@ -419,20 +415,16 @@ impl Game {
         }
         // Slot 0 is RE4R's AutoSave / latest checkpoint slot.
         let _ = api.call_i32_object(load_m, sdm, 0, args);
-        let (
-            Some(change_state),
-            Some(mmm),
-            Some(cleanup_ty),
-            Some(setup_ty),
-            Some(cleanup_arg),
-        ) = (
+        let (Some(change_state), Some(mmm), Some(cleanup_ty), Some(setup_ty), Some(cleanup_arg)) = (
             self.extras.mmm_request_change_state,
             api.singleton(MAIN_MODE_MANAGER),
             api.runtime_type(GAME_STATE_CLEANUP),
             api.runtime_type(GAME_STATE_SETUP),
             api.create_instance(GAME_STATE_CLEANUP_ARG),
         ) else {
-            api.log(c"ReloadCheckpoint: loaded slot 0 data, but scene transition API was unavailable.");
+            api.log(
+                c"ReloadCheckpoint: loaded slot 0 data, but scene transition API was unavailable.",
+            );
             return;
         };
         if let Some(ctor) = self.extras.cleanup_arg_ctor {
