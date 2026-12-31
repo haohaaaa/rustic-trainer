@@ -1,0 +1,774 @@
+{
+	"schema": 4,
+	"id": "atelier-outfit",
+	"name": "Atelier Streetwear Outfit",
+	"version": "1.0.0",
+	"author": "Kuro Studio",
+	"description": "Standalone outfit supporting Valerie and Celina appearances (fictional IDs/slots/paths), optional Atelier Hair integration, hat-aware hair switching, and accessories.",
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"layers": {
+		"valerie_body_navy": {
+			"files": {
+				"atelier_outfit/valerie_body_navy.pfb.17": "assets/valerie_body_navy.pfb.bin",
+				"atelier_outfit/tex/outfit_navy_albm.tex.28": "assets/tex/outfit_navy_albm.bin"
+			}
+		},
+		"valerie_body_ivory": {
+			"files": {
+				"atelier_outfit/valerie_body_ivory.pfb.17": "assets/valerie_body_ivory.pfb.bin",
+				"atelier_outfit/tex/outfit_ivory_albm.tex.28": "assets/tex/outfit_ivory_albm.bin"
+			}
+		},
+		"celina_body_navy": {
+			"files": {
+				"atelier_outfit/celina_body_navy.pfb.17": "assets/celina_body_navy.pfb.bin",
+				"atelier_outfit/tex/outfit_navy_albm.tex.28": "assets/tex/outfit_navy_albm.bin"
+			}
+		},
+		"celina_body_ivory": {
+			"files": {
+				"atelier_outfit/celina_body_ivory.pfb.17": "assets/celina_body_ivory.pfb.bin",
+				"atelier_outfit/tex/outfit_ivory_albm.tex.28": "assets/tex/outfit_ivory_albm.bin"
+			}
+		},
+		"valerie_default_hair": {
+			"files": {
+				"atelier_outfit/valerie_default_hair.pfb.17": "assets/valerie_default_hair.pfb.bin",
+				"atelier_outfit/tex/default_hair_albm.tex.28": "assets/tex/default_hair_albm.bin"
+			}
+		},
+		"celina_default_hair": {
+			"files": {
+				"atelier_outfit/celina_default_hair.pfb.17": "assets/celina_default_hair.pfb.bin",
+				"atelier_outfit/tex/default_hair_albm.tex.28": "assets/tex/default_hair_albm.bin"
+			}
+		},
+		"beret_hat": {
+			"files": {
+				"atelier_outfit/beret_hat.pfb.17": "assets/beret_hat.pfb.bin",
+				"atelier_outfit/tex/beret_hat_albm.tex.28": "assets/tex/beret_hat_albm.bin"
+			}
+		},
+		"glasses": {
+			"files": {
+				"atelier_outfit/glasses.pfb.17": "assets/glasses.pfb.bin",
+				"atelier_outfit/tex/glasses_albm.tex.28": "assets/tex/glasses_albm.bin"
+			}
+		},
+		"headset": {
+			"files": {
+				"atelier_outfit/headset.pfb.17": "assets/headset.pfb.bin",
+				"atelier_outfit/tex/headset_albm.tex.28": "assets/tex/headset_albm.bin"
+			}
+		},
+		"ribbon_black": {
+			"files": {
+				"atelier_outfit/ribbon_black.pfb.17": "assets/ribbon_black.pfb.bin",
+				"atelier_outfit/tex/ribbon_black_albm.tex.28": "assets/tex/ribbon_black_albm.bin"
+			}
+		},
+		"ribbon_blonde": {
+			"files": {
+				"atelier_outfit/ribbon_blonde.pfb.17": "assets/ribbon_blonde.pfb.bin",
+				"atelier_outfit/tex/ribbon_blonde_albm.tex.28": "assets/tex/ribbon_blonde_albm.bin"
+			}
+		},
+		"ribbon_white": {
+			"files": {
+				"atelier_outfit/ribbon_white.pfb.17": "assets/ribbon_white.pfb.bin",
+				"atelier_outfit/tex/ribbon_white_albm.tex.28": "assets/tex/ribbon_white_albm.bin"
+			}
+		}
+	},
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"exports": {
+					"parts": ["beret_hat", "glasses", "headset"],
+					"profiles": ["valerie_head", "celina_head", "casual_body"]
+				},
+				"parts": {
+					"valerie_body": {
+						"key": 9101,
+						"pfb": "atelier_outfit/valerie_body_navy.pfb",
+						"provides": {
+							"head": "atelier-outfit:valerie_head",
+							"upper_body": "atelier-outfit:casual_body"
+						},
+						"groups": [
+							{
+								"id": "color",
+								"label": "Outfit Color",
+								"mode": "single",
+								"default": "navy",
+								"options": [
+									{
+										"id": "navy",
+										"label": "Navy",
+										"layers": ["valerie_body_navy"]
+									},
+									{
+										"id": "ivory",
+										"label": "Ivory",
+										"layers": ["valerie_body_ivory"],
+										"models": {
+											"main": {
+												"pfb": "atelier_outfit/valerie_body_ivory.pfb"
+											}
+										}
+									}
+								]
+							}
+						]
+					},
+					"celina_body": {
+						"key": 9101,
+						"pfb": "atelier_outfit/celina_body_navy.pfb",
+						"provides": {
+							"head": "atelier-outfit:celina_head",
+							"upper_body": "atelier-outfit:casual_body"
+						},
+						"groups": [
+							{
+								"id": "color",
+								"label": "Outfit Color",
+								"mode": "single",
+								"default": "navy",
+								"options": [
+									{
+										"id": "navy",
+										"label": "Navy",
+										"layers": ["celina_body_navy"]
+									},
+									{
+										"id": "ivory",
+										"label": "Ivory",
+										"layers": ["celina_body_ivory"],
+										"models": {
+											"main": {
+												"pfb": "atelier_outfit/celina_body_ivory.pfb"
+											}
+										}
+									}
+								]
+							}
+						]
+					},
+					"valerie_default_hair": {
+						"key": 9108,
+						"pfb": "atelier_outfit/valerie_default_hair.pfb",
+						"layers": ["valerie_default_hair"]
+					},
+					"celina_default_hair": {
+						"key": 9107,
+						"pfb": "atelier_outfit/celina_default_hair.pfb",
+						"layers": ["celina_default_hair"]
+					},
+					"beret_hat": {
+						"label": "Beret Hat",
+						"reusable": true,
+						"key": 9140,
+						"pfb": "atelier_outfit/beret_hat.pfb",
+						"layers": ["beret_hat"],
+						"requires_fit": {
+							"head": [
+								"atelier-outfit:valerie_head",
+								"atelier-outfit:celina_head"
+							]
+						}
+					},
+					"glasses": {
+						"label": "Round Glasses",
+						"reusable": true,
+						"key": 9141,
+						"pfb": "atelier_outfit/glasses.pfb",
+						"layers": ["glasses"],
+						"requires_fit": {
+							"head": [
+								"atelier-outfit:valerie_head",
+								"atelier-outfit:celina_head"
+							]
+						}
+					},
+					"headset": {
+						"label": "Over-Ear Headset",
+						"reusable": true,
+						"key": 9142,
+						"pfb": "atelier_outfit/headset.pfb",
+						"layers": ["headset"],
+						"requires_fit": {
+							"head": [
+								"atelier-outfit:valerie_head",
+								"atelier-outfit:celina_head"
+							]
+						}
+					},
+					"matching_ribbon": {
+						"key": 9143,
+						"pfb": "atelier_outfit/ribbon_black.pfb",
+						"dependencies": {
+							"atelier-hair": ["^1.0.0"]
+						},
+						"requires_fit": {
+							"head": [
+								"atelier-outfit:valerie_head",
+								"atelier-outfit:celina_head"
+							]
+						},
+						"requires_parts": [
+							{
+								"part": "atelier-hair:hair",
+								"level": "required"
+							}
+						],
+						"groups": [
+							{
+								"id": "color",
+								"label": "Ribbon Color",
+								"mode": "single",
+								"default": "black",
+								"options": [
+									{
+										"id": "black",
+										"label": "Black",
+										"layers": ["ribbon_black"]
+									},
+									{
+										"id": "blonde",
+										"label": "Blonde",
+										"layers": ["ribbon_blonde"],
+										"models": {
+											"main": {
+												"pfb": "atelier_outfit/ribbon_blonde.pfb"
+											}
+										}
+									},
+									{
+										"id": "white",
+										"label": "White",
+										"layers": ["ribbon_white"],
+										"models": {
+											"main": {
+												"pfb": "atelier_outfit/ribbon_white.pfb"
+											}
+										}
+									}
+								]
+							}
+						]
+					}
+				},
+				"entries": [
+					{
+						"id": "valerie_casual",
+						"label": "Atelier Streetwear (Valerie)",
+						"targets": ["player", "partner"],
+						"appearance": {
+							"kind": 900101
+						},
+						"recommended": {
+							"motion_bank": "valerie_casual_bank"
+						},
+						"equip": {
+							"mode": "compose",
+							"base_parts": [
+								{
+									"as": "body",
+									"part": "valerie_body",
+									"bind": {
+										"color": "outfit_color"
+									}
+								},
+								{
+									"as": "base_hair",
+									"part": "valerie_default_hair"
+								}
+							]
+						},
+						"groups": [
+							{
+								"id": "outfit_color",
+								"label": "Outfit Color",
+								"mode": "single",
+								"default": "navy",
+								"options": [
+									{
+										"id": "navy",
+										"label": "Navy"
+									},
+									{
+										"id": "ivory",
+										"label": "Ivory"
+									}
+								]
+							},
+							{
+								"id": "hair",
+								"label": "Hair Source",
+								"mode": "single",
+								"default": "default",
+								"options": [
+									{
+										"id": "default",
+										"label": "Built-in Hair"
+									},
+									{
+										"id": "atelier",
+										"label": "Atelier Hair Library",
+										"dependencies": {
+											"atelier-hair": ["^1.0.0"]
+										}
+									}
+								]
+							},
+							{
+								"id": "hair_style",
+								"from": {
+									"part": "atelier-hair:hair",
+									"group": "style"
+								},
+								"when": {
+									"hair": "atelier"
+								},
+								"default": "long",
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								}
+							},
+							{
+								"id": "hair_color",
+								"from": {
+									"part": "atelier-hair:hair",
+									"group": "color"
+								},
+								"when": {
+									"hair": "atelier"
+								},
+								"default": "black",
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								}
+							},
+							{
+								"id": "hair_render",
+								"from": {
+									"part": "atelier-hair:hair",
+									"group": "render"
+								},
+								"when": {
+									"hair": "atelier"
+								},
+								"default": "card",
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								}
+							},
+							{
+								"id": "accessories",
+								"label": "Accessories",
+								"mode": "multi",
+								"options": [
+									{
+										"id": "hat",
+										"label": "Beret Hat",
+										"parts": ["beret_hat"]
+									},
+									{
+										"id": "glasses",
+										"label": "Round Glasses",
+										"parts": ["glasses"]
+									},
+									{
+										"id": "headset",
+										"label": "Over-Ear Headset",
+										"parts": ["headset"]
+									},
+									{
+										"id": "matching_ribbon",
+										"label": "Hair-Matched Ribbon",
+										"parts": [
+											{
+												"part": "matching_ribbon",
+												"bind": {
+													"color": "hair_color"
+												}
+											}
+										]
+									}
+								]
+							}
+						],
+						"constraints": [
+							{
+								"when": {
+									"hair": "default"
+								},
+								"forbid": {
+									"accessories": ["matching_ribbon"]
+								},
+								"reason": "Hair-matched ribbon requires Atelier Hair to be selected."
+							},
+							{
+								"when": {
+									"hair_style": "long"
+								},
+								"forbid": {
+									"accessories": ["headset"]
+								},
+								"reason": "Over-ear headset clips severely with Atelier Long Hair."
+							},
+							{
+								"when": {
+									"accessories": "hat"
+								},
+								"forbid": {
+									"accessories": ["headset"]
+								},
+								"reason": "Beret hat and over-ear headset occupy the same head region."
+							}
+						],
+						"rules": [
+							{
+								"when": {
+									"hair": "atelier",
+									"accessories": {
+										"none": ["hat"]
+									}
+								},
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								},
+								"edits": [
+									{
+										"op": "replace",
+										"slot": {
+											"key": 9108
+										},
+										"part": "atelier-hair:hair",
+										"as": "custom_hair",
+										"with": {
+											"fit": "normal"
+										},
+										"bind": {
+											"style": "hair_style",
+											"color": "hair_color",
+											"render": "hair_render"
+										}
+									}
+								]
+							},
+							{
+								"when": {
+									"hair": "atelier",
+									"accessories": {
+										"all": ["hat"]
+									}
+								},
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								},
+								"edits": [
+									{
+										"op": "replace",
+										"slot": {
+											"key": 9108
+										},
+										"part": "atelier-hair:hair",
+										"as": "custom_hair",
+										"with": {
+											"fit": "hat"
+										},
+										"bind": {
+											"style": "hair_style",
+											"color": "hair_color",
+											"render": "hair_render"
+										}
+									}
+								]
+							}
+						],
+						"presets": [
+							{
+								"id": "standalone_casual",
+								"label": "Standalone Casual",
+								"reset_to_defaults": true,
+								"selections": {
+									"outfit_color": "navy",
+									"hair": "default",
+									"accessories": ["glasses"]
+								}
+							},
+							{
+								"id": "golden_beret",
+								"label": "Golden Beret Look",
+								"reset_to_defaults": true,
+								"selections": {
+									"outfit_color": "ivory",
+									"hair": "atelier",
+									"hair_style": "long",
+									"hair_color": "blonde",
+									"hair_render": "card",
+									"accessories": ["hat", "glasses"]
+								}
+							}
+						]
+					},
+					{
+						"id": "celina_casual",
+						"label": "Atelier Streetwear (Celina)",
+						"targets": ["player", "partner"],
+						"appearance": {
+							"kind": 900202
+						},
+						"recommended": {
+							"motion_bank": "celina_casual_bank"
+						},
+						"equip": {
+							"mode": "compose",
+							"base_parts": [
+								{
+									"as": "body",
+									"part": "celina_body",
+									"bind": {
+										"color": "outfit_color"
+									}
+								},
+								{
+									"as": "base_hair",
+									"part": "celina_default_hair"
+								}
+							]
+						},
+						"groups": [
+							{
+								"id": "outfit_color",
+								"label": "Outfit Color",
+								"mode": "single",
+								"default": "navy",
+								"options": [
+									{
+										"id": "navy",
+										"label": "Navy"
+									},
+									{
+										"id": "ivory",
+										"label": "Ivory"
+									}
+								]
+							},
+							{
+								"id": "hair",
+								"label": "Hair Source",
+								"mode": "single",
+								"default": "default",
+								"options": [
+									{
+										"id": "default",
+										"label": "Built-in Hair"
+									},
+									{
+										"id": "atelier",
+										"label": "Atelier Hair Library",
+										"dependencies": {
+											"atelier-hair": ["^1.0.0"]
+										}
+									}
+								]
+							},
+							{
+								"id": "hair_style",
+								"from": {
+									"part": "atelier-hair:hair",
+									"group": "style"
+								},
+								"when": {
+									"hair": "atelier"
+								},
+								"default": "long",
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								}
+							},
+							{
+								"id": "hair_color",
+								"from": {
+									"part": "atelier-hair:hair",
+									"group": "color"
+								},
+								"when": {
+									"hair": "atelier"
+								},
+								"default": "black",
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								}
+							},
+							{
+								"id": "hair_render",
+								"from": {
+									"part": "atelier-hair:hair",
+									"group": "render"
+								},
+								"when": {
+									"hair": "atelier"
+								},
+								"default": "card",
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								}
+							},
+							{
+								"id": "accessories",
+								"label": "Accessories",
+								"mode": "multi",
+								"options": [
+									{
+										"id": "hat",
+										"label": "Beret Hat",
+										"parts": ["beret_hat"]
+									},
+									{
+										"id": "glasses",
+										"label": "Round Glasses",
+										"parts": ["glasses"]
+									},
+									{
+										"id": "headset",
+										"label": "Over-Ear Headset",
+										"parts": ["headset"]
+									},
+									{
+										"id": "matching_ribbon",
+										"label": "Hair-Matched Ribbon",
+										"parts": [
+											{
+												"part": "matching_ribbon",
+												"bind": {
+													"color": "hair_color"
+												}
+											}
+										]
+									}
+								]
+							}
+						],
+						"constraints": [
+							{
+								"when": {
+									"hair": "default"
+								},
+								"forbid": {
+									"accessories": ["matching_ribbon"]
+								},
+								"reason": "Hair-matched ribbon requires Atelier Hair to be selected."
+							},
+							{
+								"when": {
+									"hair_style": "long"
+								},
+								"forbid": {
+									"accessories": ["headset"]
+								},
+								"reason": "Over-ear headset clips severely with Atelier Long Hair."
+							},
+							{
+								"when": {
+									"accessories": "hat"
+								},
+								"forbid": {
+									"accessories": ["headset"]
+								},
+								"reason": "Beret hat and over-ear headset occupy the same head region."
+							}
+						],
+						"rules": [
+							{
+								"when": {
+									"hair": "atelier",
+									"accessories": {
+										"none": ["hat"]
+									}
+								},
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								},
+								"edits": [
+									{
+										"op": "replace",
+										"slot": {
+											"key": 9107
+										},
+										"part": "atelier-hair:hair",
+										"as": "custom_hair",
+										"with": {
+											"fit": "normal"
+										},
+										"bind": {
+											"style": "hair_style",
+											"color": "hair_color",
+											"render": "hair_render"
+										}
+									}
+								]
+							},
+							{
+								"when": {
+									"hair": "atelier",
+									"accessories": {
+										"all": ["hat"]
+									}
+								},
+								"dependencies": {
+									"atelier-hair": ["^1.0.0"]
+								},
+								"edits": [
+									{
+										"op": "replace",
+										"slot": {
+											"key": 9107
+										},
+										"part": "atelier-hair:hair",
+										"as": "custom_hair",
+										"with": {
+											"fit": "hat"
+										},
+										"bind": {
+											"style": "hair_style",
+											"color": "hair_color",
+											"render": "hair_render"
+										}
+									}
+								]
+							}
+						],
+						"presets": [
+							{
+								"id": "standalone_casual",
+								"label": "Standalone Casual",
+								"reset_to_defaults": true,
+								"selections": {
+									"outfit_color": "navy",
+									"hair": "default",
+									"accessories": ["glasses"]
+								}
+							},
+							{
+								"id": "golden_beret",
+								"label": "Golden Beret Look",
+								"reset_to_defaults": true,
+								"selections": {
+									"outfit_color": "ivory",
+									"hair": "atelier",
+									"hair_style": "long",
+									"hair_color": "blonde",
+									"hair_render": "card",
+									"accessories": ["hat", "glasses"]
+								}
+							}
+						]
+					}
+				]
+			}
+		}
+	}
+}

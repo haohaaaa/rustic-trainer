@@ -1,0 +1,23 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Valerie Golden Beret Streetwear",
+	"packs": {
+		"atelier-outfit": "1.0.0",
+		"atelier-hair": "1.0.0"
+	},
+	"base": {
+		"pack": "atelier-outfit",
+		"entry": "valerie_casual",
+		"selections": {
+			"outfit_color": "ivory",
+			"hair": "atelier",
+			"hair_style": "long",
+			"hair_color": "blonde",
+			"hair_render": "card",
+			"accessories": ["hat", "glasses"]
+		},
+		"presentation": ["motion_bank"]
+	},
+	"patches": []
+}

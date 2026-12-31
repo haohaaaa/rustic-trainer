@@ -1,0 +1,196 @@
+{
+	"schema": 4,
+	"id": "atelier-recolor",
+	"name": "Atelier Hair Material & Recolor Pack",
+	"version": "1.0.0",
+	"author": "Prism Textures",
+	"description": "Third-party material recolor pack for Atelier Hair using public replaceable port 'dye' and an explicit local_paths fallback for unexposed scalp mask.",
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"layers": {
+		"sheen_silk": {
+			"files": {
+				"atelier/hair/tex/hair_black_albm.tex.28": "assets/silk/black_albm.bin",
+				"atelier/hair/tex/hair_black_nrmr.tex.28": "assets/silk/black_nrmr.bin",
+				"atelier/hair/tex/hair_blonde_albm.tex.28": "assets/silk/blonde_albm.bin",
+				"atelier/hair/tex/hair_blonde_nrmr.tex.28": "assets/silk/blonde_nrmr.bin",
+				"atelier/hair/tex/hair_white_albm.tex.28": "assets/silk/white_albm.bin",
+				"atelier/hair/tex/hair_white_nrmr.tex.28": "assets/silk/white_nrmr.bin"
+			}
+		},
+		"sheen_frost": {
+			"files": {
+				"atelier/hair/tex/hair_black_albm.tex.28": "assets/frost/black_albm.bin",
+				"atelier/hair/tex/hair_blonde_albm.tex.28": "assets/frost/blonde_albm.bin",
+				"atelier/hair/tex/hair_white_albm.tex.28": "assets/frost/white_albm.bin"
+			}
+		},
+		"scalp_soft_blend": {
+			"files": {
+				"atelier/hair/tex/hair_scalp_mask.tex.28": "assets/scalp/soft_blend.bin"
+			}
+		},
+		"scalp_sharp_edge": {
+			"files": {
+				"atelier/hair/tex/hair_scalp_mask.tex.28": "assets/scalp/sharp_edge.bin"
+			}
+		}
+	},
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"entries": [
+					{
+						"id": "hair_sheen",
+						"label": "Atelier Hair Material Finish (Public Port)",
+						"targets": ["player", "partner"],
+						"dependencies": {
+							"atelier-hair": ["^1.0.0"]
+						},
+						"equip": {
+							"mode": "patch",
+							"variants": [
+								{
+									"id": "valerie",
+									"label": "Valerie Hair Slot (9108)",
+									"match": {
+										"appearance_kinds": [900101]
+									},
+									"slots": {
+										"hair": {
+											"key": 9108
+										}
+									}
+								},
+								{
+									"id": "celina",
+									"label": "Celina Hair Slot (9107)",
+									"match": {
+										"appearance_kinds": [900202]
+									},
+									"slots": {
+										"hair": {
+											"key": 9107
+										}
+									}
+								}
+							]
+						},
+						"groups": [
+							{
+								"id": "finish",
+								"label": "Material Effect",
+								"mode": "single",
+								"default": "silk_sheen",
+								"options": [
+									{
+										"id": "silk_sheen",
+										"label": "Silk Sheen (Albedo + Normal)",
+										"edits": [
+											{
+												"op": "override",
+												"slot": "hair",
+												"expect": "atelier-hair:hair",
+												"port": "dye",
+												"layers": ["sheen_silk"]
+											}
+										]
+									},
+									{
+										"id": "pastel_frost",
+										"label": "Pastel Frost (Albedo Only)",
+										"edits": [
+											{
+												"op": "override",
+												"slot": "hair",
+												"expect": "atelier-hair:hair",
+												"port": "dye",
+												"layers": ["sheen_frost"]
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"id": "scalp_blend_local",
+						"label": "Scalp Mask Retouch (No-Port Local Exception)",
+						"targets": ["player", "partner"],
+						"dependencies": {
+							"atelier-hair": ["=1.0.0"]
+						},
+						"equip": {
+							"mode": "patch",
+							"variants": [
+								{
+									"id": "valerie",
+									"label": "Valerie Hair Slot (9108)",
+									"match": {
+										"appearance_kinds": [900101]
+									},
+									"slots": {
+										"hair": {
+											"key": 9108
+										}
+									}
+								},
+								{
+									"id": "celina",
+									"label": "Celina Hair Slot (9107)",
+									"match": {
+										"appearance_kinds": [900202]
+									},
+									"slots": {
+										"hair": {
+											"key": 9107
+										}
+									}
+								}
+							]
+						},
+						"groups": [
+							{
+								"id": "mask_style",
+								"label": "Scalp Mask Style",
+								"mode": "single",
+								"default": "soft_blend",
+								"options": [
+									{
+										"id": "soft_blend",
+										"label": "Soft Hairline Blend",
+										"edits": [
+											{
+												"op": "override",
+												"slot": "hair",
+												"expect": "atelier-hair:hair",
+												"local_paths": [
+													"atelier/hair/tex/hair_scalp_mask.tex.28"
+												],
+												"layers": ["scalp_soft_blend"]
+											}
+										]
+									},
+									{
+										"id": "sharp_edge",
+										"label": "Sharp Hairline Edge",
+										"edits": [
+											{
+												"op": "override",
+												"slot": "hair",
+												"expect": "atelier-hair:hair",
+												"local_paths": [
+													"atelier/hair/tex/hair_scalp_mask.tex.28"
+												],
+												"layers": ["scalp_sharp_edge"]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		}
+	}
+}

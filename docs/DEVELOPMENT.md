@@ -81,6 +81,7 @@ The Core reads pack archives with [`zip` 9.9.0](https://docs.rs/zip/9.9.0/zip/) 
 ## 按改动查阅
 
 - Runtime Pack 4 / 人物 6 / 分享 2 的 [RC1 候选基线](pack-v4-rc1/design-RESEARCH.md)尚未对外发布。普通作者从[作者入门](pack-v4-rc1/author-REFERENCE.md)和[模板迁移](pack-v4-rc1/changes-WORKFLOW.md)开始。维护者见[首次 AI 试写回应](pack-v4-rc1/first-trial-RESEARCH.md)、[样例复核](pack-v4-rc1/first-trial-VERIFICATION.md)及[实证记录方法](pack-v4-rc1/interop-WORKFLOW.md)。同题独立试写者只收[任务单](pack-v4-rc1/author-trial-WORKFLOW.md)列出的材料。
+- 多角色装配与第三方重绘见[进阶作者指南](pack-v4-rc1/atelier-REFERENCE.md)。评估未来创作流程时，参阅[高能力 AI 协作假设与格式取舍](pack-v4-rc1/ai-authoring-RESEARCH.md)和[接手维护任务](pack-v4-rc1/atelier-handoff-WORKFLOW.md)。
 - 第四轮 Runtime Pack 协议审计从 [D4 独立任务](pack-v4-d4/audit-WORKFLOW.md) 与[场景输入](pack-v4-d4/scenarios-REFERENCE.md) 开始。推演后再对照 [D4 设计回应](pack-v4-d4/design-RESEARCH.md)、[迁移说明](pack-v4-d4/changes-WORKFLOW.md)和[验收矩阵](pack-v4-d4/cases-VERIFICATION.md)。格式仍待审计。
 - 第三轮 Runtime Pack 协议审计从 [D3 独立任务](pack-v4-d3/audit-WORKFLOW.md) 开始。维护者可直接查阅 [D3 设计与取舍](pack-v4-d3/design-RESEARCH.md)、[变化与迁移](pack-v4-d3/changes-WORKFLOW.md)及[验收矩阵](pack-v4-d3/cases-VERIFICATION.md)。候选草案尚未生效。
 - 复核第一轮审计后的架构取舍时，先读 [D2 提案](pack-v4-d2-architecture-RESEARCH.md)和[四包输入](pack-v4-d2-cases.json)，再对照[逐项回应](pack-v4-d2-response-RESEARCH.md)。[第二轮审计任务](pack-v4-d2-audit-WORKFLOW.md)可直接交给独立审计者。

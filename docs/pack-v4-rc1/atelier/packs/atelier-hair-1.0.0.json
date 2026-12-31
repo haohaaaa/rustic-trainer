@@ -1,0 +1,601 @@
+{
+	"schema": 4,
+	"id": "atelier-hair",
+	"name": "Atelier Cross-Character Hair Library",
+	"version": "1.0.0",
+	"author": "Atelier Modworks",
+	"description": "Cross-character reusable hair library (fictional IDs/slots/paths) supporting long and short styles, 3 dye colors, normal/hat fit, and card/GPU strand rendering.",
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"layers": {
+		"hair_common": {
+			"files": {
+				"atelier/hair/tex/hair_scalp_mask.tex.28": "assets/tex/hair_scalp_mask.bin"
+			}
+		},
+		"tex_black": {
+			"files": {
+				"atelier/hair/tex/hair_black_albm.tex.28": "assets/tex/hair_black_albm.bin",
+				"atelier/hair/tex/hair_black_nrmr.tex.28": "assets/tex/hair_black_nrmr.bin"
+			}
+		},
+		"tex_blonde": {
+			"files": {
+				"atelier/hair/tex/hair_blonde_albm.tex.28": "assets/tex/hair_blonde_albm.bin",
+				"atelier/hair/tex/hair_blonde_nrmr.tex.28": "assets/tex/hair_blonde_nrmr.bin"
+			}
+		},
+		"tex_white": {
+			"files": {
+				"atelier/hair/tex/hair_white_albm.tex.28": "assets/tex/hair_white_albm.bin",
+				"atelier/hair/tex/hair_white_nrmr.tex.28": "assets/tex/hair_white_nrmr.bin"
+			}
+		},
+		"m_long_normal_card_black": {
+			"files": {
+				"atelier/hair/long_normal_card_black.pfb.17": "assets/models/long_normal_card_black.pfb.bin",
+				"atelier/hair/long_normal_card_black.mdf2.32": "assets/models/long_normal_card_black.mdf2.bin"
+			}
+		},
+		"m_long_normal_card_blonde": {
+			"files": {
+				"atelier/hair/long_normal_card_blonde.pfb.17": "assets/models/long_normal_card_blonde.pfb.bin",
+				"atelier/hair/long_normal_card_blonde.mdf2.32": "assets/models/long_normal_card_blonde.mdf2.bin"
+			}
+		},
+		"m_long_normal_card_white": {
+			"files": {
+				"atelier/hair/long_normal_card_white.pfb.17": "assets/models/long_normal_card_white.pfb.bin",
+				"atelier/hair/long_normal_card_white.mdf2.32": "assets/models/long_normal_card_white.mdf2.bin"
+			}
+		},
+		"m_long_hat_card_black": {
+			"files": {
+				"atelier/hair/long_hat_card_black.pfb.17": "assets/models/long_hat_card_black.pfb.bin",
+				"atelier/hair/long_hat_card_black.mdf2.32": "assets/models/long_hat_card_black.mdf2.bin"
+			}
+		},
+		"m_long_hat_card_blonde": {
+			"files": {
+				"atelier/hair/long_hat_card_blonde.pfb.17": "assets/models/long_hat_card_blonde.pfb.bin",
+				"atelier/hair/long_hat_card_blonde.mdf2.32": "assets/models/long_hat_card_blonde.mdf2.bin"
+			}
+		},
+		"m_long_hat_card_white": {
+			"files": {
+				"atelier/hair/long_hat_card_white.pfb.17": "assets/models/long_hat_card_white.pfb.bin",
+				"atelier/hair/long_hat_card_white.mdf2.32": "assets/models/long_hat_card_white.mdf2.bin"
+			}
+		},
+		"m_long_normal_strand_black": {
+			"files": {
+				"atelier/hair/long_normal_strand_black.pfb.17": "assets/models/long_normal_strand_black.pfb.bin",
+				"atelier/hair/long_normal_strand_black.mdf2.32": "assets/models/long_normal_strand_black.mdf2.bin"
+			}
+		},
+		"m_long_normal_strand_blonde": {
+			"files": {
+				"atelier/hair/long_normal_strand_blonde.pfb.17": "assets/models/long_normal_strand_blonde.pfb.bin",
+				"atelier/hair/long_normal_strand_blonde.mdf2.32": "assets/models/long_normal_strand_blonde.mdf2.bin"
+			}
+		},
+		"m_long_normal_strand_white": {
+			"files": {
+				"atelier/hair/long_normal_strand_white.pfb.17": "assets/models/long_normal_strand_white.pfb.bin",
+				"atelier/hair/long_normal_strand_white.mdf2.32": "assets/models/long_normal_strand_white.mdf2.bin"
+			}
+		},
+		"m_short_normal_card_black": {
+			"files": {
+				"atelier/hair/short_normal_card_black.pfb.17": "assets/models/short_normal_card_black.pfb.bin",
+				"atelier/hair/short_normal_card_black.mdf2.32": "assets/models/short_normal_card_black.mdf2.bin"
+			}
+		},
+		"m_short_normal_card_blonde": {
+			"files": {
+				"atelier/hair/short_normal_card_blonde.pfb.17": "assets/models/short_normal_card_blonde.pfb.bin",
+				"atelier/hair/short_normal_card_blonde.mdf2.32": "assets/models/short_normal_card_blonde.mdf2.bin"
+			}
+		},
+		"m_short_normal_card_white": {
+			"files": {
+				"atelier/hair/short_normal_card_white.pfb.17": "assets/models/short_normal_card_white.pfb.bin",
+				"atelier/hair/short_normal_card_white.mdf2.32": "assets/models/short_normal_card_white.mdf2.bin"
+			}
+		},
+		"m_short_hat_card_black": {
+			"files": {
+				"atelier/hair/short_hat_card_black.pfb.17": "assets/models/short_hat_card_black.pfb.bin",
+				"atelier/hair/short_hat_card_black.mdf2.32": "assets/models/short_hat_card_black.mdf2.bin"
+			}
+		},
+		"m_short_hat_card_blonde": {
+			"files": {
+				"atelier/hair/short_hat_card_blonde.pfb.17": "assets/models/short_hat_card_blonde.pfb.bin",
+				"atelier/hair/short_hat_card_blonde.mdf2.32": "assets/models/short_hat_card_blonde.mdf2.bin"
+			}
+		},
+		"m_short_hat_card_white": {
+			"files": {
+				"atelier/hair/short_hat_card_white.pfb.17": "assets/models/short_hat_card_white.pfb.bin",
+				"atelier/hair/short_hat_card_white.mdf2.32": "assets/models/short_hat_card_white.mdf2.bin"
+			}
+		},
+		"m_short_normal_strand_black": {
+			"files": {
+				"atelier/hair/short_normal_strand_black.pfb.17": "assets/models/short_normal_strand_black.pfb.bin",
+				"atelier/hair/short_normal_strand_black.mdf2.32": "assets/models/short_normal_strand_black.mdf2.bin"
+			}
+		},
+		"m_short_normal_strand_blonde": {
+			"files": {
+				"atelier/hair/short_normal_strand_blonde.pfb.17": "assets/models/short_normal_strand_blonde.pfb.bin",
+				"atelier/hair/short_normal_strand_blonde.mdf2.32": "assets/models/short_normal_strand_blonde.mdf2.bin"
+			}
+		},
+		"m_short_normal_strand_white": {
+			"files": {
+				"atelier/hair/short_normal_strand_white.pfb.17": "assets/models/short_normal_strand_white.pfb.bin",
+				"atelier/hair/short_normal_strand_white.mdf2.32": "assets/models/short_normal_strand_white.mdf2.bin"
+			}
+		}
+	},
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"exports": {
+					"parts": ["hair"]
+				},
+				"parts": {
+					"hair": {
+						"label": "Atelier Hair",
+						"reusable": true,
+						"key": 9108,
+						"pfb": "atelier/hair/long_normal_card_black.pfb",
+						"layers": ["hair_common"],
+						"replaceable": {
+							"dye": [
+								"atelier/hair/tex/hair_black_albm.tex.28",
+								"atelier/hair/tex/hair_black_nrmr.tex.28",
+								"atelier/hair/tex/hair_blonde_albm.tex.28",
+								"atelier/hair/tex/hair_blonde_nrmr.tex.28",
+								"atelier/hair/tex/hair_white_albm.tex.28",
+								"atelier/hair/tex/hair_white_nrmr.tex.28"
+							]
+						},
+						"groups": [
+							{
+								"id": "style",
+								"label": "Hair Style",
+								"mode": "single",
+								"default": "long",
+								"options": [
+									{
+										"id": "long",
+										"label": "Long Hair"
+									},
+									{
+										"id": "short",
+										"label": "Short Hair"
+									}
+								]
+							},
+							{
+								"id": "color",
+								"label": "Hair Color",
+								"mode": "single",
+								"default": "black",
+								"options": [
+									{
+										"id": "black",
+										"label": "Black",
+										"layers": ["tex_black"]
+									},
+									{
+										"id": "blonde",
+										"label": "Blonde",
+										"layers": ["tex_blonde"]
+									},
+									{
+										"id": "white",
+										"label": "White",
+										"layers": ["tex_white"]
+									}
+								]
+							},
+							{
+								"id": "fit",
+								"label": "Headwear Fit",
+								"mode": "single",
+								"default": "normal",
+								"options": [
+									{
+										"id": "normal",
+										"label": "Normal"
+									},
+									{
+										"id": "hat",
+										"label": "Under Hat"
+									}
+								]
+							},
+							{
+								"id": "render",
+								"label": "Strand Mode",
+								"mode": "single",
+								"default": "card",
+								"options": [
+									{
+										"id": "card",
+										"label": "Normal Hair Cards"
+									},
+									{
+										"id": "gpu_strand",
+										"label": "GPU Hair Strands"
+									}
+								]
+							}
+						],
+						"constraints": [
+							{
+								"when": {
+									"fit": "hat"
+								},
+								"forbid": {
+									"render": ["gpu_strand"]
+								},
+								"reason": "GPU hair strands cannot be compressed under a hat; use normal hair cards with hats."
+							}
+						],
+						"rules": [
+							{
+								"when": {
+									"style": "long",
+									"fit": "normal",
+									"render": "card",
+									"color": "black"
+								},
+								"layers": ["m_long_normal_card_black"]
+							},
+							{
+								"when": {
+									"style": "long",
+									"fit": "normal",
+									"render": "card",
+									"color": "blonde"
+								},
+								"layers": ["m_long_normal_card_blonde"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/long_normal_card_blonde.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "long",
+									"fit": "normal",
+									"render": "card",
+									"color": "white"
+								},
+								"layers": ["m_long_normal_card_white"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/long_normal_card_white.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "long",
+									"fit": "hat",
+									"render": "card",
+									"color": "black"
+								},
+								"layers": ["m_long_hat_card_black"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/long_hat_card_black.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "long",
+									"fit": "hat",
+									"render": "card",
+									"color": "blonde"
+								},
+								"layers": ["m_long_hat_card_blonde"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/long_hat_card_blonde.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "long",
+									"fit": "hat",
+									"render": "card",
+									"color": "white"
+								},
+								"layers": ["m_long_hat_card_white"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/long_hat_card_white.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "long",
+									"fit": "normal",
+									"render": "gpu_strand",
+									"color": "black"
+								},
+								"layers": ["m_long_normal_strand_black"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/long_normal_strand_black.pfb",
+										"strands": true
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "long",
+									"fit": "normal",
+									"render": "gpu_strand",
+									"color": "blonde"
+								},
+								"layers": ["m_long_normal_strand_blonde"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/long_normal_strand_blonde.pfb",
+										"strands": true
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "long",
+									"fit": "normal",
+									"render": "gpu_strand",
+									"color": "white"
+								},
+								"layers": ["m_long_normal_strand_white"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/long_normal_strand_white.pfb",
+										"strands": true
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "short",
+									"fit": "normal",
+									"render": "card",
+									"color": "black"
+								},
+								"layers": ["m_short_normal_card_black"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/short_normal_card_black.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "short",
+									"fit": "normal",
+									"render": "card",
+									"color": "blonde"
+								},
+								"layers": ["m_short_normal_card_blonde"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/short_normal_card_blonde.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "short",
+									"fit": "normal",
+									"render": "card",
+									"color": "white"
+								},
+								"layers": ["m_short_normal_card_white"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/short_normal_card_white.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "short",
+									"fit": "hat",
+									"render": "card",
+									"color": "black"
+								},
+								"layers": ["m_short_hat_card_black"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/short_hat_card_black.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "short",
+									"fit": "hat",
+									"render": "card",
+									"color": "blonde"
+								},
+								"layers": ["m_short_hat_card_blonde"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/short_hat_card_blonde.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "short",
+									"fit": "hat",
+									"render": "card",
+									"color": "white"
+								},
+								"layers": ["m_short_hat_card_white"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/short_hat_card_white.pfb"
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "short",
+									"fit": "normal",
+									"render": "gpu_strand",
+									"color": "black"
+								},
+								"layers": ["m_short_normal_strand_black"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/short_normal_strand_black.pfb",
+										"strands": true
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "short",
+									"fit": "normal",
+									"render": "gpu_strand",
+									"color": "blonde"
+								},
+								"layers": ["m_short_normal_strand_blonde"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/short_normal_strand_blonde.pfb",
+										"strands": true
+									}
+								}
+							},
+							{
+								"when": {
+									"style": "short",
+									"fit": "normal",
+									"render": "gpu_strand",
+									"color": "white"
+								},
+								"layers": ["m_short_normal_strand_white"],
+								"models": {
+									"main": {
+										"pfb": "atelier/hair/short_normal_strand_white.pfb",
+										"strands": true
+									}
+								}
+							}
+						]
+					}
+				},
+				"entries": [
+					{
+						"id": "apply_hair",
+						"label": "Atelier Hair (Standalone Patch)",
+						"targets": ["player", "partner"],
+						"equip": {
+							"mode": "patch",
+							"variants": [
+								{
+									"id": "valerie",
+									"label": "Valerie Appearance (Fictional 900101 / Slot 9108)",
+									"match": {
+										"appearance_kinds": [900101]
+									},
+									"slots": {
+										"hair": {
+											"key": 9108
+										}
+									},
+									"edits": [
+										{
+											"op": "replace",
+											"slot": "hair",
+											"part": "hair",
+											"bind": {
+												"style": "style",
+												"color": "color",
+												"fit": "fit",
+												"render": "render"
+											}
+										}
+									]
+								},
+								{
+									"id": "celina",
+									"label": "Celina Appearance (Fictional 900202 / Slot 9107)",
+									"match": {
+										"appearance_kinds": [900202]
+									},
+									"slots": {
+										"hair": {
+											"key": 9107
+										}
+									},
+									"edits": [
+										{
+											"op": "replace",
+											"slot": "hair",
+											"part": "hair",
+											"bind": {
+												"style": "style",
+												"color": "color",
+												"fit": "fit",
+												"render": "render"
+											}
+										}
+									]
+								}
+							]
+						},
+						"groups": [
+							{
+								"id": "style",
+								"from": {
+									"part": "hair",
+									"group": "style"
+								}
+							},
+							{
+								"id": "color",
+								"from": {
+									"part": "hair",
+									"group": "color"
+								}
+							},
+							{
+								"id": "fit",
+								"from": {
+									"part": "hair",
+									"group": "fit"
+								}
+							},
+							{
+								"id": "render",
+								"from": {
+									"part": "hair",
+									"group": "render"
+								}
+							}
+						]
+					}
+				]
+			}
+		}
+	}
+}
