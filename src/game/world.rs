@@ -15,9 +15,11 @@ pub struct ItemEspEntry {
 
 use super::hooks::{
     is_blocking_game_keyboard, is_waypoint_beacon_active, post_block_gui_or_command_input,
-    post_block_keyboard_bool, post_block_mouse_button, post_melee_on_demand,
-    post_melee_target_type, post_noclip_ground, post_save_on_pro, pre_auto_save_setting,
-    pre_melee_on_demand, pre_melee_target_type, set_auto_save_pro_field_offset,
+    post_block_keyboard_bool, post_block_mouse_button, post_character_controller_ground,
+    post_melee_on_demand, post_melee_target_type, post_noclip_blocked_check, post_save_on_pro,
+    pre_auto_save_setting, pre_character_controller_ground, pre_melee_on_demand,
+    pre_melee_target_type, pre_noclip_check_fall, pre_noclip_check_terrain_action,
+    pre_noclip_update_state_tags, set_auto_save_pro_field_offset,
 };
 use super::*;
 
@@ -421,7 +423,11 @@ pub(super) struct ConvenienceTargets {
     pub(super) body_set_rotation: Option<Method>,
     pub(super) body_warp: Option<Method>,
     pub(super) char_body_game_object: Option<Method>,
+    pub(super) player_body_updater: Option<Method>,
+    pub(super) ground_adsorber_field: Option<Field>,
     pub(super) player_get_state: Option<Method>,
+    pub(super) player_set_ground: Option<Method>,
+    pub(super) noclip_hooks_ready: bool,
     pub(super) transform_set_position: Option<Method>,
     pub(super) controller_warp: Option<Method>,
     pub(super) controller_get_enabled: Option<Method>,
@@ -552,14 +558,100 @@ impl ConvenienceTargets {
             }
         }
 
-        if let Ok(get_ground) = api.method(
-            VIA_CHARACTER_CONTROLLER,
-            c"get_Ground",
-            c"System.Boolean",
-            0,
-        ) {
-            let _ = api.add_hook(get_ground, None, Some(post_noclip_ground), false);
-        }
+        let controller_ground_hooked = api
+            .method(
+                VIA_CHARACTER_CONTROLLER,
+                c"get_Ground",
+                c"System.Boolean",
+                0,
+            )
+            .ok()
+            .and_then(|method| {
+                api.add_hook(
+                    method,
+                    Some(pre_character_controller_ground),
+                    Some(post_character_controller_ground),
+                    false,
+                )
+            })
+            .is_some();
+        let check_fall_hooked = api
+            .method(PLAYER_BODY_UPDATER, c"checkFall", c"System.Boolean", 0)
+            .ok()
+            .and_then(|method| {
+                api.add_hook(
+                    method,
+                    Some(pre_noclip_check_fall),
+                    Some(post_noclip_blocked_check),
+                    false,
+                )
+            })
+            .is_some();
+        let ground_adsorber_field = api.field(
+            CHARACTER_BODY_UPDATER,
+            c"<GroundAdsorber>k__BackingField",
+            CHAINSAW_GROUND_ADSORBER,
+        );
+        let state_tags_hooked = (|| {
+            let adsorber = ground_adsorber_field?;
+            let ground = api.field(
+                CHAINSAW_GROUND_ADSORBER,
+                c"<Ground>k__BackingField",
+                c"System.Boolean",
+            )?;
+            let method = api
+                .method(
+                    PLAYER_BODY_UPDATER,
+                    c"updateStateTagStatus",
+                    c"System.Void",
+                    0,
+                )
+                .ok()?;
+            hooks::init_noclip_ground_fields(api, adsorber, ground);
+            api.add_hook(method, Some(pre_noclip_update_state_tags), None, false)
+        })()
+        .is_some();
+        let adsorber_ground_hooked = api
+            .method(
+                CHAINSAW_GROUND_ADSORBER,
+                c"checkGround",
+                c"System.Boolean",
+                1,
+            )
+            .ok()
+            .and_then(|method| {
+                api.add_hook(
+                    method,
+                    Some(hooks::pre_noclip_adsorber_check_ground),
+                    Some(hooks::post_noclip_adsorber_check_ground),
+                    false,
+                )
+            })
+            .is_some();
+        // Declining the terrain checks lets the native action update clear any pending
+        // traversal request while ordinary locomotion and camera updates keep running.
+        let terrain_actions_hooked = [
+            (
+                c"checkStepActionTerrain(chainsaw.PlayerDefine.State, System.Boolean)",
+                2,
+            ),
+            (c"checkAutoTerrainAction", 0),
+        ]
+        .map(|(name, param_count)| {
+            api.method(PLAYER_HEAD_UPDATER, name, c"System.Boolean", param_count)
+                .ok()
+                .and_then(|method| {
+                    api.add_hook(
+                        method,
+                        Some(pre_noclip_check_terrain_action),
+                        Some(post_noclip_blocked_check),
+                        false,
+                    )
+                })
+                .is_some()
+        })
+        .into_iter()
+        .all(|hooked| hooked);
 
         if let Ok(check_fatal_target) = api
             .method(
@@ -868,6 +960,10 @@ impl ConvenienceTargets {
             char_body_game_object: api
                 .method(CHARACTER_CONTEXT, c"get_BodyGameObject", VIA_GAME_OBJECT, 0)
                 .ok(),
+            player_body_updater: api
+                .method(PLAYER_BASE_CONTEXT, c"get_BodyUpdater", CHARACTER_BODY_UPDATER, 0)
+                .ok(),
+            ground_adsorber_field,
             player_get_state: api
                 .method(
                     PLAYER_BASE_CONTEXT,
@@ -876,6 +972,14 @@ impl ConvenienceTargets {
                     0,
                 )
                 .ok(),
+            player_set_ground: api
+                .method(PLAYER_BASE_CONTEXT, c"set_IsGround", c"System.Void", 1)
+                .ok(),
+            noclip_hooks_ready: controller_ground_hooked
+                && check_fall_hooked
+                && state_tags_hooked
+                && adsorber_ground_hooked
+                && terrain_actions_hooked,
             transform_set_position: api
                 .method(VIA_TRANSFORM, c"set_Position(via.vec3)", c"System.Void", 1)
                 .ok(),
@@ -1496,6 +1600,10 @@ impl ConvenienceTargets {
             && self.transform_set_position.is_some()
     }
 
+    pub(super) fn terrain_raycast_available(&self) -> bool {
+        self.terrain_raycast.is_some()
+    }
+
     pub(super) fn teleport_partner_available(&self) -> bool {
         self.teleport_available() && self.partner_available()
     }
@@ -2111,22 +2219,26 @@ impl Game {
             {
                 state.frozen_player_pos = Some([cur.x, cur.y, cur.z]);
             }
-        } else if !settings.noclip {
-            let was_frozen_pos = state.frozen_player_pos.take();
-            if state.char_ctrl_disabled {
-                let _ = self.set_character_controller_enabled(api, player, true);
-                state.char_ctrl_disabled = false;
-                if let Some([fx, fy, fz]) = explicit_target.or(was_frozen_pos) {
-                    self.set_character_position(api, player, Vec3::new(fx, fy, fz), true);
-                }
-            } else if let Some([x, y, z]) = explicit_target {
-                self.set_character_position(api, player, Vec3::new(x, y, z), true);
-            }
-        } else {
+        } else if snapshot.noclip_active {
             state.frozen_player_pos = None;
             if let Some([x, y, z]) = explicit_target {
                 self.set_character_position(api, player, Vec3::new(x, y, z), false);
                 state.noclip_pos = Some([x, y, z]);
+            }
+        } else {
+            let was_frozen_pos = state.frozen_player_pos.take();
+            let flight_exit_pos = (!snapshot.noclip_waiting && state.noclip_last_tick.is_some())
+                .then_some(state.noclip_pos)
+                .flatten();
+            let target = if state.char_ctrl_disabled {
+                state.char_ctrl_disabled =
+                    !self.set_character_controller_enabled(api, player, true);
+                explicit_target.or(was_frozen_pos).or(flight_exit_pos)
+            } else {
+                explicit_target
+            };
+            if let Some([x, y, z]) = target {
+                self.set_character_position(api, player, Vec3::new(x, y, z), true);
             }
         }
 
@@ -2231,6 +2343,21 @@ impl Game {
             .as_ref()
             .and_then(|raycast| raycast.cast_all(api, start, dir, max_dist))
             .unwrap_or_default()
+    }
+
+    pub(super) fn cast_walkable_ground(
+        &self,
+        api: Api,
+        start: [f32; 3],
+        distance: f32,
+    ) -> Option<[f32; 3]> {
+        let raycast = self.convenience.terrain_raycast.as_ref()?;
+        let (result, count) = raycast.cast_contacts(api, start, [0.0, -1.0, 0.0], distance)?;
+        if count <= 0 {
+            return None;
+        }
+        let (point, normal_y) = api.ray_contact_surface(raycast.contact, result, 0)?;
+        (normal_y >= 0.7).then_some(point)
     }
 
     pub(super) fn set_character_rotation(

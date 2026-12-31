@@ -551,7 +551,7 @@ impl Overlay {
             if toggle_freeze_all_chars_hotkey {
                 next_cheats.freeze_all_characters = !next_cheats.freeze_all_characters;
             }
-            if toggle_noclip_hotkey && snapshot.capabilities.teleport {
+            if toggle_noclip_hotkey && snapshot.capabilities.noclip {
                 next_cheats.noclip = !next_cheats.noclip;
             }
             if trigger_blink_hotkey && snapshot.capabilities.teleport {
@@ -2031,7 +2031,7 @@ fn draw_contents(
         tab,
         CategoryTab::Player,
         query,
-        "player coords coordinates position teleport warp noclip fly wallhack terrain support visualize slabs stairs aim raycast blink dash live drag axes partner ashley swap to partner freeze x y z axis animation pose motion frame scrub bank step time scale all characters yaw rotation face camera",
+        "player coords coordinates position teleport warp noclip fly wallhack recover footing land fall 恢复落地 坠落 terrain support visualize slabs stairs aim raycast blink dash live drag axes partner ashley swap to partner freeze x y z axis animation pose motion frame scrub bank step time scale all characters yaw rotation face camera",
         "teleport",
     );
     let show_waypoint = feature_score_loc(
@@ -3420,11 +3420,11 @@ fn draw_search_and_tabs(ui: &mut Ui, state: &mut UiState<'_>) {
         ui.ctx().accesskit_node_builder(search.id, |node| {
             node.set_label("Search all features");
         });
-        if !state.query.is_empty() && ui.button(i18n::t(ui, "Clear")).clicked() {
+        if ui
+            .add_enabled(!state.query.is_empty(), Button::new(i18n::t(ui, "Clear")))
+            .clicked()
+        {
             state.query.clear();
-        }
-        if state.cheats.any_enabled() && ui.button(i18n::t(ui, "Disable all")).clicked() {
-            *state.cheats = CheatSettings::default();
         }
     });
 

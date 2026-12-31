@@ -397,7 +397,7 @@ pub(super) fn read_dialogue_bank(
     let bank = read(format!("natives/stm/{path}.sbnk.1.x64.{lang}"))?;
     let index = read(format!("natives/stm/{path}.spck.1.x64.{lang}"))?;
     let stream = read(format!("natives/stm/streaming/{path}.spck.1.x64.{lang}"))?;
-    build_in_memory_dialogue_pack_bank(&bank, &index, &stream, id_base)
+    build_dialogue_bank(&bank, &index, &stream, id_base, |_| true)
 }
 
 #[derive(Default)]
@@ -413,7 +413,7 @@ impl DialogueBankFiles {
         id_base: u32,
         select: impl Fn(u32) -> bool,
     ) -> Option<(Vec<u8>, HashMap<u32, u32>)> {
-        build_dialogue_bank(&self.bank, &self.index, &self.stream, id_base, true, select)
+        build_dialogue_bank(&self.bank, &self.index, &self.stream, id_base, select)
     }
 }
 
@@ -492,20 +492,6 @@ fn build_spck_stream_map(spck_index: &[u8]) -> Option<HashMap<u32, (usize, usize
     Some(map)
 }
 
-/// Synthesizes a single self-contained in-memory Wwise soundbank (`ver = 140`) containing
-/// every `Event (type 4, 1 action) -> Action (type 3) -> Sound (type 2, streamType = 2)` entry
-/// whose `.wem` payload exists in `spck_stream`. Each `.wem` is deduplicated in `DATA` and
-/// switched to `streamType = 0` (embedded in-memory), returning `(bank_bytes, event_map)`
-/// mapping `orig_event_id -> synth_event_id`.
-fn build_in_memory_dialogue_pack_bank(
-    bnk: &[u8],
-    spck_index: &[u8],
-    spck_stream: &[u8],
-    id_base: u32,
-) -> Option<(Vec<u8>, HashMap<u32, u32>)> {
-    build_dialogue_bank(bnk, spck_index, spck_stream, id_base, false, |_| true)
-}
-
 fn wwise_node_routing(node: &[u8], start: usize) -> Option<(usize, u32, u32)> {
     // Wwise v140 NodeBaseParams starts with variable-sized effect and metadata lists.
     let effects = usize::from(*node.get(start + 1)?);
@@ -517,17 +503,17 @@ fn wwise_node_routing(node: &[u8], start: usize) -> Option<(usize, u32, u32)> {
     Some((bus_offset, bus, parent))
 }
 
-fn inherited_scene_bus(sound: &[u8], objects: &HashMap<u32, (u8, &[u8])>) -> Option<(usize, u32)> {
+fn sound_output_bus(sound: &[u8], objects: &HashMap<u32, (u8, &[u8])>) -> Option<(usize, u32)> {
     // Codec sources have no plugin parameters between AkBankSourceData and NodeBaseParams.
     if sound.get(4)? & 0xf != 1 {
         return None;
     }
     let (offset, bus, mut parent) = wwise_node_routing(sound, 18)?;
     if bus != 0 {
-        return None;
+        return Some((offset, bus));
     }
-    // A scene bank can load after its synthetic replacement. Resolve the authored output
-    // explicitly so playback does not depend on Wwise attaching to the original Actor-Mixer.
+    // The cloned sound has a new ID and its parent's child list names the original sound.
+    // Resolve the authored bus so the clone still passes through the game's Voice RTPC.
     for _ in 0..16 {
         let &(kind, mixer) = objects.get(&parent)?;
         if kind != 7 {
@@ -542,12 +528,13 @@ fn inherited_scene_bus(sound: &[u8], objects: &HashMap<u32, (u8, &[u8])>) -> Opt
     None
 }
 
+/// Clones events with one Play action and a supported codec source into a Wwise v140 bank.
+/// The bank embeds and deduplicates their complete media and explicitly routes each cloned sound.
 fn build_dialogue_bank(
     bnk: &[u8],
     spck_index: &[u8],
     spck_stream: &[u8],
     id_base: u32,
-    scene: bool,
     select: impl Fn(u32) -> bool,
 ) -> Option<(Vec<u8>, HashMap<u32, u32>)> {
     let stream_map = build_spck_stream_map(spck_index).unwrap_or_default();
@@ -645,6 +632,10 @@ fn build_dialogue_bank(
         if snd_type != 2 || snd_data.len() < 17 || snd_data[8] > 2 {
             continue;
         }
+        // Leave the original event in use if its output routing cannot be resolved.
+        let Some((bus_offset, bus)) = sound_output_bus(snd_data, &objs) else {
+            continue;
+        };
         let Ok(src_bytes) = snd_data[9..13].try_into() else {
             continue;
         };
@@ -689,9 +680,7 @@ fn build_dialogue_bank(
         new_snd[8] = 0; // Use the full embedded WEM.
         new_snd[9..13].copy_from_slice(&media_id.to_le_bytes());
         new_snd[13..17].copy_from_slice(&media_len.to_le_bytes());
-        if scene && let Some((offset, bus)) = inherited_scene_bus(snd_data, &objs) {
-            new_snd[offset..offset + 4].copy_from_slice(&bus.to_le_bytes());
-        }
+        new_snd[bus_offset..bus_offset + 4].copy_from_slice(&bus.to_le_bytes());
 
         let mut new_act = act_data.to_vec();
         new_act[0..4].copy_from_slice(&synth_action_id.to_le_bytes());
@@ -1467,19 +1456,31 @@ mod tests {
         }
         let spck_stream = b"RIFF".to_vec();
 
-        // Minimal v140 BKHD + HIRC with 2 events sharing sourceId=42.
+        // Two events share one WEM, with one inherited bus and one explicit bus.
         let mut bkhd = [0u8; 24];
         bkhd[0..4].copy_from_slice(&140u32.to_le_bytes());
         bkhd[4..8].copy_from_slice(&0x1111_2222u32.to_le_bytes());
         bkhd[8..12].copy_from_slice(&0x3333_4444u32.to_le_bytes());
 
         let mut hirc = Vec::new();
-        hirc.extend_from_slice(&6u32.to_le_bytes());
+        hirc.extend_from_slice(&7u32.to_le_bytes());
+        let mut mixer = [0u8; 17];
+        mixer[0..4].copy_from_slice(&400u32.to_le_bytes());
+        mixer[9..13].copy_from_slice(&777u32.to_le_bytes());
+        hirc.push(7);
+        hirc.extend_from_slice(&(mixer.len() as u32).to_le_bytes());
+        hirc.extend_from_slice(&mixer);
         for (ev_id, act_id, snd_id) in [(100u32, 200u32, 300u32), (101u32, 201u32, 301u32)] {
-            let mut snd = [0u8; 17];
+            let mut snd = [0u8; 31];
             snd[0..4].copy_from_slice(&snd_id.to_le_bytes());
+            snd[4] = 1; // codec source
             snd[8] = if ev_id == 100 { 2 } else { 1 }; // streamed and prefetched
             snd[9..13].copy_from_slice(&42u32.to_le_bytes());
+            if ev_id == 100 {
+                snd[27..31].copy_from_slice(&400u32.to_le_bytes());
+            } else {
+                snd[23..27].copy_from_slice(&888u32.to_le_bytes());
+            }
             hirc.push(2);
             hirc.extend_from_slice(&(snd.len() as u32).to_le_bytes());
             hirc.extend_from_slice(&snd);
@@ -1509,9 +1510,8 @@ mod tests {
             bnk.extend_from_slice(body);
         }
 
-        let (out, map) =
-            build_in_memory_dialogue_pack_bank(&bnk, &spck_idx, &spck_stream, 0x7f20_0000)
-                .expect("should synthesize batch bank");
+        let (out, map) = build_dialogue_bank(&bnk, &spck_idx, &spck_stream, 0x7f20_0000, |_| true)
+            .expect("should synthesize batch bank");
         assert_eq!(map.len(), 2);
         assert!(map.contains_key(&100) && map.contains_key(&101));
         assert_eq!(&out[0..4], b"BKHD");
@@ -1524,10 +1524,23 @@ mod tests {
             12
         );
 
+        let hirc_off = didx_off + 8 + 12 + 8 + 4;
+        assert_eq!(&out[hirc_off..hirc_off + 4], b"HIRC");
+        let first_sound_off = hirc_off + 8 + 4 + 5;
+        let second_sound_off = first_sound_off + 31 + 5 + 18 + 5 + 9 + 5;
+        assert_eq!(
+            wwise_node_routing(&out[first_sound_off..][..31], 18),
+            Some((23, 777, 400))
+        );
+        assert_eq!(
+            wwise_node_routing(&out[second_sound_off..][..31], 18),
+            Some((23, 888, 0))
+        );
+
         // Scene banks can contain embedded tracks. Keep only the event assigned to the actor.
         let selected = map[&101];
         let (embedded, selected_map) =
-            build_dialogue_bank(&out, &[], &[], 0x1000_0000, true, |id| id == selected).unwrap();
+            build_dialogue_bank(&out, &[], &[], 0x1000_0000, |id| id == selected).unwrap();
         assert_eq!(selected_map.len(), 1);
         assert!(selected_map.contains_key(&selected));
         let data_off = didx_off + 8 + 12;
@@ -1535,7 +1548,7 @@ mod tests {
     }
 
     #[test]
-    fn scene_sound_inherits_the_output_bus_through_actor_mixers() {
+    fn sound_inherits_the_output_bus_through_actor_mixers() {
         let mut sound = [0u8; 31];
         sound[4] = 1; // Codec source.
         sound[27..31].copy_from_slice(&10u32.to_le_bytes());
@@ -1549,8 +1562,9 @@ mod tests {
         ancestor[23..27].copy_from_slice(&123u32.to_le_bytes());
 
         let objects = HashMap::from([(10, (7, parent.as_slice())), (20, (7, ancestor.as_slice()))]);
-        assert_eq!(inherited_scene_bus(&sound, &objects), Some((23, 123)));
+        assert_eq!(sound_output_bus(&sound, &objects), Some((23, 123)));
+        assert_eq!(sound_output_bus(&sound, &HashMap::new()), None);
         sound[23..27].copy_from_slice(&456u32.to_le_bytes());
-        assert_eq!(inherited_scene_bus(&sound, &objects), None);
+        assert_eq!(sound_output_bus(&sound, &objects), Some((23, 456)));
     }
 }

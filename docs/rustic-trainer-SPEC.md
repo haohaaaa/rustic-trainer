@@ -37,7 +37,8 @@ Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12
 
 - **Player → Terrain support** 默认关闭。靠近可见地面时可独立于 **NoClip / Fly** 使用，根据附近环境网格提供临时近似碰撞。陡坡、快速移动和地表重叠可能产生空隙。
 - **Pick on screen** 与 **Laser preview** 区分地面命中、查询不可用和 **Allow sky** 启用后的固定距离回退。**Terrain raycast unavailable** 表示 SDK 查找或地形查询失败，**(SKY)** 标记回退点。
-- **Wallhack** 在攀爬或由游戏接管角色动作时暂时让出控制，待相关动作及着陆阶段结束后恢复。
+- **Wallhack** 在翻越、翻窗、攀爬或由游戏接管角色动作时暂时将重力和碰撞交还给游戏，待相关动作及着陆阶段结束后恢复。
+- **Player → Player Position & Posing → Recover footing（恢复落地）** 依次检查角色脚下、Trainer 在当前区域记录的最近站稳位置，以及游戏保存的恢复点附近。找到可站立的地面后，通过游戏的落地机制移至地面上方并停止坠落速度。Wallhack 在确认接地或超时后恢复。找不到安全落点时提示改用瞄准落点。飞行、位置锁定和动作冻结期间禁用该操作。
 
 **验收**覆盖开启地形支撑后关闭飞行仍可在已验证山坡行走、Raycast 失败和天空回退有不同提示，以及攀爬和落地过程中的穿墙恢复。见[地形实测](gameplay-VERIFICATION.md#地形支撑与探索)。
 
@@ -51,6 +52,7 @@ Trainer 在 Windows x64 上通过 REFramework 提供游戏内操作、DirectX 12
 
 ## 界面、热键和图表
 
+- 搜索栏的 **Clear** 固定在输入框旁，搜索为空时禁用。**Settings → Config → Disable all…** 在有功能启用时可用，确认后将运行中的玩法设置恢复为默认值。
 - **Settings → Display → Screen center marker（屏幕中心标记）** 默认关闭，可选细十字、圆点或空心圆。开启后固定显示在屏幕中央，隐藏 Trainer 窗口后仍显示，与武器、瞄准状态和激光束独立，不表示命中位置。用 **Save config** 保存选择，**Reset UI** 恢复关闭。旧版步枪准星设置不会开启该标记。
 
 - 功能卡片按内容区可用宽度和字号自动排成一至三列。单列保留分类顺序，多列将卡片依次放入当前最短的一列。搜索结果沿用同一布局规则。卡片内的控件随列宽换行，滑条和数值框完整显示，功能卡片区仅沿纵向滚动。Stats、Settings、Packs 和 Debug 的独立面板使用全宽。

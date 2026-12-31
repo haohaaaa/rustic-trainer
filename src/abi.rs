@@ -815,14 +815,28 @@ impl Api {
         object: Object,
         index: u32,
     ) -> Option<[f32; 3]> {
+        self.ray_contact_surface(method, object, index)
+            .map(|(position, _)| position)
+    }
+
+    pub fn ray_contact_surface(
+        self,
+        method: Method,
+        object: Object,
+        index: u32,
+    ) -> Option<([f32; 3], f32)> {
         let mut args = [ptr::without_provenance_mut(index as usize)];
         let result = self.invoke(method, object, &mut args)?;
-        // ContactPoint::Position is at offset zero in the unboxed value returned by invoke.
-        let mut bytes = [0u8; size_of::<[f32; 3]>()];
+        // The unboxed ContactPoint starts with Position, then Normal at byte 16.
+        let mut bytes = [0u8; 24];
         result.copy_prefix(&mut bytes);
         let (floats, _) = bytes.as_chunks::<4>();
         let position = [floats[0], floats[1], floats[2]].map(f32::from_ne_bytes);
-        position.iter().all(|v| v.is_finite()).then_some(position)
+        let normal_y = f32::from_ne_bytes(floats[5]);
+        position
+            .iter()
+            .all(|v| v.is_finite())
+            .then_some((position, normal_y))
     }
 
     pub fn set_vec3(self, method: Method, object: Object, mut value: Vec3) -> Option<()> {
@@ -840,6 +854,22 @@ impl Api {
         let mut args = [
             ptr::from_mut(&mut pos).cast(),
             ptr::from_mut(&mut rot).cast(),
+        ];
+        self.invoke(method, object, &mut args).map(|_| ())
+    }
+
+    pub fn call_vec3_quat_bool(
+        self,
+        method: Method,
+        object: Object,
+        mut pos: Vec3,
+        mut rot: Vec3,
+        flag: bool,
+    ) -> Option<()> {
+        let mut args = [
+            ptr::from_mut(&mut pos).cast(),
+            ptr::from_mut(&mut rot).cast(),
+            ptr::without_provenance_mut(usize::from(flag)),
         ];
         self.invoke(method, object, &mut args).map(|_| ())
     }

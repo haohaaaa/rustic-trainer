@@ -1466,6 +1466,13 @@ impl CheatSettings {
         self.freeze_position || self.freeze_pos_x || self.freeze_pos_y || self.freeze_pos_z
     }
 
+    pub fn ground_recovery_blocked(&self) -> bool {
+        self.noclip
+            || self.any_axis_frozen()
+            || self.freeze_player_animation
+            || self.freeze_all_characters
+    }
+
     pub fn any_partner_axis_frozen(&self) -> bool {
         self.freeze_partner_position
             || self.freeze_partner_x

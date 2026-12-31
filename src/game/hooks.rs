@@ -1,7 +1,7 @@
 use std::ffi::{CStr, c_int, c_void};
 use std::ptr;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
 
 use crate::abi::{
@@ -22,7 +22,12 @@ pub(super) static HOOK_AUTO_SAVE_PRO: AtomicBool = AtomicBool::new(false);
 static AUTO_SAVE_PRO_FIELD_OFFSET: AtomicU32 = AtomicU32::new(0);
 pub(super) static HOOK_STEALTH: AtomicBool = AtomicBool::new(false);
 pub(super) static HOOK_PARTNER_IGNORE: AtomicBool = AtomicBool::new(false);
-static HOOK_NOCLIP_GROUND: AtomicBool = AtomicBool::new(false);
+static NOCLIP_CONTROLLER: AtomicUsize = AtomicUsize::new(0);
+static NOCLIP_BODY_UPDATER: AtomicUsize = AtomicUsize::new(0);
+static NOCLIP_HEAD_UPDATER: AtomicUsize = AtomicUsize::new(0);
+static NOCLIP_GROUND_ADSORBER: AtomicUsize = AtomicUsize::new(0);
+static HOOK_NOCLIP_ACTIVE: AtomicBool = AtomicBool::new(false);
+static NOCLIP_GROUND_FIELDS: OnceLock<(Api, Field, Field)> = OnceLock::new();
 static HOOK_WALLHACK_GROUND: AtomicBool = AtomicBool::new(false);
 pub(super) static HOOK_MELEE_ON_DEMAND: AtomicBool = AtomicBool::new(false);
 pub(super) static HOOK_MELEE_TARGET_TYPE: AtomicU32 = AtomicU32::new(0);
@@ -172,6 +177,9 @@ impl IkLegMethods {
 }
 
 thread_local! {
+    static NOCLIP_GROUND_MATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static NOCLIP_ADSORBER_MATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static NOCLIP_CHECK_BLOCKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static SKELETON_LATE_UPDATE_MATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static NO_STAGGER_DAMAGE_MATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -764,7 +772,9 @@ pub fn sync_hook_settings(settings: &CheatSettings) {
     HOOK_STEALTH.store(settings.stealth_mode, Ordering::Relaxed);
     HOOK_PARTNER_IGNORE.store(settings.partner_ignore_enemies, Ordering::Relaxed);
     HOOK_NO_STAGGER.store(settings.no_stagger_anti_grab, Ordering::Relaxed);
-    HOOK_NOCLIP_GROUND.store(settings.noclip, Ordering::Relaxed);
+    if !settings.noclip {
+        set_noclip_overrides(None);
+    }
     HOOK_MELEE_ON_DEMAND.store(settings.melee_on_demand, Ordering::Relaxed);
     HOOK_MELEE_TARGET_TYPE.store(
         if settings.melee_on_demand {
@@ -1499,17 +1509,144 @@ pub(super) fn set_wallhack_ground_override(active: bool) {
     HOOK_WALLHACK_GROUND.store(active, Ordering::Relaxed);
 }
 
-pub(super) unsafe extern "C" fn post_noclip_ground(
+pub(super) fn init_noclip_ground_fields(api: Api, adsorber: Field, ground: Field) {
+    let _ = NOCLIP_GROUND_FIELDS.set((api, adsorber, ground));
+}
+
+pub(super) fn set_noclip_overrides(target: Option<(Object, Object, Object, Object)>) {
+    let (controller, body, head, adsorber) = target
+        .map_or((0, 0, 0, 0), |(cc, body, head, adsorber)| {
+            (cc.addr(), body.addr(), head.addr(), adsorber.addr())
+        });
+    NOCLIP_CONTROLLER.store(controller, Ordering::Relaxed);
+    NOCLIP_BODY_UPDATER.store(body, Ordering::Relaxed);
+    NOCLIP_HEAD_UPDATER.store(head, Ordering::Relaxed);
+    NOCLIP_GROUND_ADSORBER.store(adsorber, Ordering::Relaxed);
+    HOOK_NOCLIP_ACTIVE.store(target.is_some(), Ordering::Relaxed);
+}
+
+pub(super) unsafe extern "C" fn pre_noclip_update_state_tags(
+    argc: c_int,
+    argv: *mut *mut c_void,
+    _arg_tys: *mut TypeDefinitionHandle,
+    _ret_addr: u64,
+) -> c_int {
+    let target = NOCLIP_BODY_UPDATER.load(Ordering::Relaxed);
+    if target != 0
+        && argc >= 2
+        && !argv.is_null()
+        && unsafe { *argv.add(1) } as usize == target
+        && let Some(&(api, adsorber_field, ground)) = NOCLIP_GROUND_FIELDS.get()
+        && let Some(adsorber) = api.object_field(adsorber_field, Object::from_addr(target))
+    {
+        // The state update reads the adsorber field directly, bypassing get_Ground and checkFall.
+        let _perf = perf::scope("hook.noclip_state_tags.pre");
+        let _ = api.set_bool_field(ground, adsorber, true);
+    }
+    HOOK_CALL_ORIGINAL
+}
+
+pub(super) unsafe extern "C" fn pre_noclip_adsorber_check_ground(
+    argc: c_int,
+    argv: *mut *mut c_void,
+    _arg_tys: *mut TypeDefinitionHandle,
+    _ret_addr: u64,
+) -> c_int {
+    let target = NOCLIP_GROUND_ADSORBER.load(Ordering::Relaxed);
+    let flying = target != 0
+        && argc >= 3
+        && !argv.is_null()
+        && unsafe { *argv.add(1) } as usize == target
+        && unsafe { *argv.add(2) } as usize & 0xff == 0;
+    NOCLIP_ADSORBER_MATCH.set(flying);
+    HOOK_CALL_ORIGINAL
+}
+
+pub(super) unsafe extern "C" fn post_noclip_adsorber_check_ground(
+    ret_val: *mut *mut c_void,
+    _ret_ty: TypeDefinitionHandle,
+    _ret_addr: u64,
+) {
+    // lateUpdate consumes this result to set both the adsorber and controller airborne state.
+    if NOCLIP_ADSORBER_MATCH.replace(false) && !ret_val.is_null() {
+        let _perf = perf::scope("hook.noclip_adsorber_ground.post");
+        unsafe {
+            *ret_val = ptr::without_provenance_mut(1);
+        }
+    }
+}
+
+pub(super) unsafe extern "C" fn pre_character_controller_ground(
+    argc: c_int,
+    argv: *mut *mut c_void,
+    _arg_tys: *mut TypeDefinitionHandle,
+    _ret_addr: u64,
+) -> c_int {
+    let target = NOCLIP_CONTROLLER.load(Ordering::Relaxed);
+    let flying =
+        target != 0 && argc >= 2 && !argv.is_null() && unsafe { *argv.add(1) } as usize == target;
+    NOCLIP_GROUND_MATCH.set(flying);
+    HOOK_CALL_ORIGINAL
+}
+
+pub(super) unsafe extern "C" fn post_character_controller_ground(
     ret_val: *mut *mut c_void,
     _ret_ty: TypeDefinitionHandle,
     _ret_addr: u64,
 ) {
     let _perf = perf::scope("hook.noclip_ground.post");
-    if (HOOK_NOCLIP_GROUND.load(Ordering::Relaxed) || HOOK_WALLHACK_GROUND.load(Ordering::Relaxed))
+    if (NOCLIP_GROUND_MATCH.replace(false) || HOOK_WALLHACK_GROUND.load(Ordering::Relaxed))
         && !ret_val.is_null()
     {
         unsafe {
             *ret_val = ptr::without_provenance_mut(1);
+        }
+    }
+}
+
+pub(super) unsafe extern "C" fn pre_noclip_check_fall(
+    argc: c_int,
+    argv: *mut *mut c_void,
+    _arg_tys: *mut TypeDefinitionHandle,
+    _ret_addr: u64,
+) -> c_int {
+    let target = NOCLIP_BODY_UPDATER.load(Ordering::Relaxed);
+    let block =
+        target != 0 && argc >= 2 && !argv.is_null() && unsafe { *argv.add(1) } as usize == target;
+    NOCLIP_CHECK_BLOCKED.set(block);
+    if block {
+        HOOK_SKIP_ORIGINAL
+    } else {
+        HOOK_CALL_ORIGINAL
+    }
+}
+
+pub(super) unsafe extern "C" fn pre_noclip_check_terrain_action(
+    argc: c_int,
+    argv: *mut *mut c_void,
+    _arg_tys: *mut TypeDefinitionHandle,
+    _ret_addr: u64,
+) -> c_int {
+    let target = NOCLIP_HEAD_UPDATER.load(Ordering::Relaxed);
+    let block =
+        target != 0 && argc >= 2 && !argv.is_null() && unsafe { *argv.add(1) } as usize == target;
+    NOCLIP_CHECK_BLOCKED.set(block);
+    if block {
+        let _perf = perf::scope("hook.noclip_terrain_action.pre");
+        HOOK_SKIP_ORIGINAL
+    } else {
+        HOOK_CALL_ORIGINAL
+    }
+}
+
+pub(super) unsafe extern "C" fn post_noclip_blocked_check(
+    ret_val: *mut *mut c_void,
+    _ret_ty: TypeDefinitionHandle,
+    _ret_addr: u64,
+) {
+    if NOCLIP_CHECK_BLOCKED.replace(false) && !ret_val.is_null() {
+        unsafe {
+            *ret_val = ptr::null_mut();
         }
     }
 }
@@ -1700,6 +1837,12 @@ pub(super) unsafe extern "C" fn post_player_camera_state(
     _ret_ty: TypeDefinitionHandle,
     _ret_addr: u64,
 ) {
+    if HOOK_NOCLIP_ACTIVE.load(Ordering::Relaxed) && !ret_val.is_null() {
+        let state = unsafe { *ret_val } as usize as u32;
+        if let Some(state) = noclip_camera_state(state) {
+            unsafe { *ret_val = ptr::without_provenance_mut(state as usize) };
+        }
+    }
     let weapon = RIFLE_AIM_WEAPON.load(Ordering::Relaxed);
     if weapon == 0 || ret_val.is_null() {
         return;
@@ -1709,6 +1852,10 @@ pub(super) unsafe extern "C" fn post_player_camera_state(
         const HOLD: usize = 6;
         unsafe { *ret_val = ptr::without_provenance_mut(HOLD) };
     }
+}
+
+fn noclip_camera_state(state: u32) -> Option<u32> {
+    matches!(state, 28 | 38 | 39).then_some(0)
 }
 
 pub(super) unsafe extern "C" fn post_adjust_fov(
@@ -1739,5 +1886,54 @@ pub(super) unsafe extern "C" fn post_adjust_fov(
     let adjusted = (orig * mult + offset).clamp(15.0, 140.0);
     unsafe {
         *ret_val = ptr::without_provenance_mut(adjusted.to_bits() as usize);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn noclip_camera_replaces_fall_and_jump_states_with_normal() {
+        assert_eq!(noclip_camera_state(28), Some(0));
+        assert_eq!(noclip_camera_state(38), Some(0));
+        assert_eq!(noclip_camera_state(39), Some(0));
+        assert_eq!(noclip_camera_state(7), None);
+    }
+
+    #[test]
+    fn noclip_adsorber_only_overrides_the_flying_players_normal_ground_check() {
+        let player_adsorber = 0x1000;
+        let other_adsorber = 0x2000;
+        let probe = |adsorber, is_warp, native_ground| {
+            let mut args = [
+                ptr::null_mut(),
+                ptr::without_provenance_mut(adsorber),
+                ptr::without_provenance_mut(usize::from(is_warp)),
+            ];
+            let mut result = ptr::without_provenance_mut(usize::from(native_ground));
+            let action = unsafe {
+                let action =
+                    pre_noclip_adsorber_check_ground(3, args.as_mut_ptr(), ptr::null_mut(), 0);
+                post_noclip_adsorber_check_ground(&mut result, ptr::null_mut(), 0);
+                action
+            };
+            (action, !result.is_null())
+        };
+
+        let previous = NOCLIP_GROUND_ADSORBER.swap(player_adsorber, Ordering::Relaxed);
+        let flight = probe(player_adsorber, false, false);
+        let other = probe(other_adsorber, false, false);
+        let warp = probe(player_adsorber, true, false);
+        let native_ground = probe(other_adsorber, false, true);
+        NOCLIP_GROUND_ADSORBER.store(0, Ordering::Relaxed);
+        let after_flight = probe(player_adsorber, false, false);
+        NOCLIP_GROUND_ADSORBER.store(previous, Ordering::Relaxed);
+
+        assert_eq!(flight, (HOOK_CALL_ORIGINAL, true));
+        assert_eq!(other, (HOOK_CALL_ORIGINAL, false));
+        assert_eq!(warp, (HOOK_CALL_ORIGINAL, false));
+        assert_eq!(native_ground, (HOOK_CALL_ORIGINAL, true));
+        assert_eq!(after_flight, (HOOK_CALL_ORIGINAL, false));
     }
 }

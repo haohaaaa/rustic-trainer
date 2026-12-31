@@ -1,9 +1,11 @@
-use egui::{Button, Color32, ComboBox, DragValue, RichText, ScrollArea, Slider, TextEdit, Ui};
+use egui::{
+    Button, Color32, ComboBox, DragValue, Modal, RichText, ScrollArea, Slider, TextEdit, Ui,
+};
 
 use super::CategoryTab::{Inventory, Misc, Settings};
 use super::theme::{Palette, TrainerSlider};
 use crate::config::{
-    DisplaySettings, FontPreset, MAX_CURSOR_SCALE, MAX_ESP_DISTANCE, MAX_FONT_SIZE,
+    CheatSettings, DisplaySettings, FontPreset, MAX_CURSOR_SCALE, MAX_ESP_DISTANCE, MAX_FONT_SIZE,
     MAX_IDLE_OPACITY, MIN_CURSOR_SCALE, MIN_ESP_DISTANCE, MIN_FONT_SIZE, MIN_IDLE_OPACITY, UiTheme,
 };
 use crate::game::ActionRequests;
@@ -260,7 +262,9 @@ pub(super) fn draw_settings_tab(ui: &mut Ui, state: &mut UiState<'_>) {
     });
 
     ui.add_space(6.0);
-    Settings.card(ui, "CONFIG FILE", |ui| {
+    Settings.card(ui, "CONFIG", |ui| {
+        draw_disable_all(ui, state.cheats);
+        ui.separator();
         ui.horizontal_wrapped(|ui| {
             if ui.button("Save config").clicked() {
                 *state.save_clicked = true;
@@ -285,6 +289,39 @@ pub(super) fn draw_settings_tab(ui: &mut Ui, state: &mut UiState<'_>) {
             );
         }
     });
+}
+
+fn draw_disable_all(ui: &mut Ui, cheats: &mut CheatSettings) {
+    let id = ui.make_persistent_id("disable_all_confirmation");
+    let enabled = cheats.any_enabled();
+    let label = i18n::t(ui, "Disable all");
+    let clicked = ui
+        .add_enabled(enabled, Button::new(format!("{label}…")))
+        .clicked();
+    let pending = ui.data(|data| data.get_temp::<bool>(id).unwrap_or(false));
+    if enabled && (clicked || pending) {
+        let dialog = Modal::new(id).show(ui.ctx(), |ui| {
+            ui.heading(&label);
+            ui.label(i18n::t(
+                ui,
+                "Reset all gameplay settings to their defaults?",
+            ));
+            ui.horizontal_wrapped(|ui| {
+                let cancel = ui.button(i18n::t(ui, "Cancel")).clicked();
+                let confirm = ui.button(&label).clicked();
+                (cancel, confirm)
+            })
+            .inner
+        });
+        let (cancel, confirm) = dialog.inner;
+        if confirm {
+            *cheats = CheatSettings::default();
+        }
+        let keep_open = !(cancel || confirm || dialog.should_close());
+        ui.data_mut(|data| data.insert_temp(id, keep_open));
+    } else if pending {
+        ui.data_mut(|data| data.remove::<bool>(id));
+    }
 }
 
 fn draw_hotkey_cue(
@@ -735,4 +772,61 @@ pub(super) fn draw_minigame_helpers_card(
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::accesskit::{Action, ActionRequest, NodeId, Role, TreeId, TreeUpdate};
+
+    fn button(tree: &TreeUpdate, label: &str) -> NodeId {
+        tree.nodes
+            .iter()
+            .find(|(_, node)| node.role() == Role::Button && node.label() == Some(label))
+            .unwrap_or_else(|| panic!("Missing button {label}"))
+            .0
+    }
+
+    #[test]
+    fn disable_all_applies_only_after_confirmation() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let frame = |cheats: &mut CheatSettings, click: Option<NodeId>| {
+            let events = click
+                .map(|target_node| {
+                    egui::Event::AccessKitActionRequest(ActionRequest {
+                        action: Action::Click,
+                        target_node,
+                        target_tree: TreeId::ROOT,
+                        data: None,
+                    })
+                })
+                .into_iter()
+                .collect();
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| draw_disable_all(ui, cheats));
+            output.textures_delta.clear();
+            output.platform_output.accesskit_update.unwrap()
+        };
+
+        let mut cheats = CheatSettings {
+            keep_health_full: true,
+            ..Default::default()
+        };
+        let trigger = button(&frame(&mut cheats, None), "Disable all…");
+        frame(&mut cheats, Some(trigger));
+        let dialog = frame(&mut cheats, None);
+        assert!(cheats.keep_health_full);
+        frame(&mut cheats, Some(button(&dialog, "Cancel")));
+        frame(&mut cheats, None);
+        assert!(cheats.keep_health_full);
+
+        frame(&mut cheats, Some(trigger));
+        let dialog = frame(&mut cheats, None);
+        frame(&mut cheats, Some(button(&dialog, "Disable all")));
+        assert_eq!(cheats, CheatSettings::default());
+    }
 }

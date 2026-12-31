@@ -9,6 +9,7 @@ mod dynamic_ai;
 mod enemies;
 mod enemy_spawn_catalog;
 mod extras;
+mod ground_recovery;
 mod hooks;
 mod lighting;
 mod mercenaries;
@@ -33,6 +34,8 @@ pub(crate) use costume::{OutfitRequest, OutfitStatus, PlayerOutfitView};
 use costume::{OutfitTarget, PlayerOutfitMethods, PlayerOutfitState};
 pub(crate) use debug_runtime::{DebugSample, GamePhase};
 pub(crate) use enemy_spawn_catalog::{EnemySpawnCatalog, enemy_name};
+pub(crate) use ground_recovery::GroundRecoveryStatus;
+use ground_recovery::{GroundRecovery, GroundRecoveryMethods};
 pub use mercenaries::MercenariesSnapshot;
 use mercenaries::{MercenariesState, MercenariesTargets};
 pub(crate) use mesh_parts::{
@@ -337,6 +340,8 @@ pub struct Capabilities {
     pub hide_character: bool,
     pub stealth: bool,
     pub teleport: bool,
+    pub noclip: bool,
+    pub ground_recovery: bool,
     pub teleport_partner: bool,
     pub partner_health: bool,
     pub enemies: bool,
@@ -388,6 +393,7 @@ pub struct ActionRequests {
     pub teleport_to: Option<[f32; 3]>,
     pub blink_forward: bool,
     pub release_wallhack_hover: bool,
+    pub recover_ground: bool,
     pub set_player_motion_frame: Option<f32>,
     pub player_mesh_parts: Option<MeshPartsAction>,
     pub partner_mesh_parts: Option<MeshPartsAction>,
@@ -491,6 +497,7 @@ impl ActionRequests {
             || self.teleport_to.is_some()
             || self.blink_forward
             || self.release_wallhack_hover
+            || self.recover_ground
             || self.set_player_motion_frame.is_some()
             || self.player_mesh_parts.is_some()
             || self.partner_mesh_parts.is_some()
@@ -643,6 +650,7 @@ impl ActionRequests {
         }
         self.blink_forward |= next.blink_forward;
         self.release_wallhack_hover |= next.release_wallhack_hover;
+        self.recover_ground |= next.recover_ground;
         if let Some(frame) = next.set_player_motion_frame {
             self.set_player_motion_frame = Some(frame);
         }
@@ -824,9 +832,11 @@ pub struct GameState {
     hidden_partner_objects: HashMap<usize, bool>,
     frozen_player_pos: Option<[f32; 3]>,
     char_ctrl_disabled: bool,
+    noclip_player: Option<usize>,
     noclip_pos: Option<[f32; 3]>,
     noclip_last_tick: Option<Instant>,
     player_wallhack: PlayerWallhackState,
+    ground_recovery: GroundRecovery,
     disabled_chain_components: HashMap<usize, bool>,
     pub(crate) mesh_parts: MeshPartsState,
     pub(crate) partner_mesh_parts: MeshPartsState,
@@ -1038,6 +1048,7 @@ pub struct Game {
     weapon_feel: WeaponFeelTargets,
     progression: ProgressionTargets,
     convenience: ConvenienceTargets,
+    ground_recovery: Option<GroundRecoveryMethods>,
     mesh_targets: Option<MeshTargets>,
     body_shape: Option<body_shape::BodyShapeMethods>,
     player_outfit: Option<PlayerOutfitMethods>,
@@ -1069,6 +1080,7 @@ impl Game {
         let weapon_feel = WeaponFeelTargets::resolve(api);
         let progression = ProgressionTargets::resolve(api);
         let convenience = ConvenienceTargets::resolve(api);
+        let ground_recovery = GroundRecoveryMethods::resolve(api);
         let camera = CameraTargets::resolve(api);
         let equip_weapon_id =
             getter(PLAYER_EQUIPMENT, c"get_EquipWeaponID", c"chainsaw.WeaponID").ok();
@@ -1111,6 +1123,15 @@ impl Game {
             hide_character: visibility_stealth.hide_character_available(&convenience),
             stealth: visibility_stealth.stealth_hooked,
             teleport: convenience.teleport_available(),
+            noclip: convenience.teleport_available()
+                && convenience.player_get_state.is_some()
+                && convenience.player_set_ground.is_some()
+                && convenience.player_body_updater.is_some()
+                && convenience.controller_set_enabled.is_some()
+                && convenience.noclip_hooks_ready,
+            ground_recovery: ground_recovery.is_some()
+                && convenience.terrain_raycast_available()
+                && convenience.player_get_state.is_some(),
             teleport_partner: convenience.teleport_partner_available(),
             partner_health: convenience.partner_available(),
             enemies: convenience.enemies_available(),
@@ -1161,6 +1182,7 @@ impl Game {
 
         Ok(Self {
             debug_runtime: debug_runtime::DebugMethods::resolve(api),
+            ground_recovery,
             player_context: getter(
                 CHARACTER_MANAGER,
                 c"getPlayerContextRef()",
@@ -1355,6 +1377,11 @@ impl Game {
             }
             state.motion_player.clear();
             state.player_wallhack = PlayerWallhackState::Inactive;
+            state.noclip_player = None;
+            state.noclip_pos = None;
+            state.noclip_last_tick = None;
+            state.ground_recovery = GroundRecovery::default();
+            hooks::set_noclip_overrides(None);
             hooks::set_wallhack_ground_override(false);
             hooks::set_player_body_go_addr(0);
             self.process_camera(api, state, None, settings, &actions, &mut snapshot);
@@ -1420,6 +1447,23 @@ impl Game {
                 .action_language(settings.action_voice_preset),
         );
         self.process_character_visibility(api, state, player, settings);
+        if state.noclip_player != Some(player.addr()) {
+            state.noclip_pos = None;
+            state.noclip_last_tick = None;
+        }
+        if settings.noclip && self.capabilities.noclip && !settings.freeze_position {
+            let flags = self
+                .convenience
+                .player_get_state
+                .and_then(|get| api.u64(get, player));
+            snapshot.noclip_active =
+                player::noclip_can_take_control(state.noclip_player == Some(player.addr()), flags)
+                    && !self.is_timeline_event_active(api);
+            snapshot.noclip_waiting = !snapshot.noclip_active;
+        }
+        if !snapshot.noclip_active {
+            hooks::set_noclip_overrides(None);
+        }
         self.process_player_convenience(api, state, player, settings, &actions, &mut snapshot);
         self.process_enemies(
             api,

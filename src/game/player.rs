@@ -2619,18 +2619,27 @@ impl Game {
                 .destination(Some(fallback))
             {
                 let target = Vec3::new(x, y + 0.15, z);
-                let warp_ctrl = !settings.freeze_position && !settings.noclip;
+                let warp_ctrl = !settings.freeze_position && !snapshot.noclip_active;
                 self.set_character_position(api, player, target, warp_ctrl);
                 let arr = [target.x, target.y, target.z];
                 if settings.freeze_position {
                     state.frozen_player_pos = Some(arr);
                 }
-                if settings.noclip {
+                if snapshot.noclip_active {
                     state.noclip_pos = Some(arr);
                 }
                 snapshot.player_pos = Some(arr);
             }
         }
+
+        let recovery_move = self.prepare_ground_recovery(
+            api,
+            state,
+            player,
+            settings,
+            actions.recover_ground,
+            snapshot,
+        );
 
         // 6b. Wallhack (Ultimate controller toggle/warp + smoothed TerrainAll floor/stairs tracking)
         if settings.wallhack || !matches!(state.player_wallhack, PlayerWallhackState::Inactive) {
@@ -2645,62 +2654,59 @@ impl Game {
                 now,
             );
         }
+        if let Some(placement) = recovery_move {
+            self.apply_ground_recovery(api, &mut state.ground_recovery, placement);
+        }
+        snapshot.ground_recovery = state.ground_recovery.status;
 
         // 7. NoClip / Fly Mode
-        if settings.noclip {
-            if self.set_character_controller_enabled(api, player, false) {
-                state.char_ctrl_disabled = true;
-            }
+        let flight_targets = || {
+            let body = api.object(self.convenience.player_body_updater?, player)?;
+            let adsorber = api.object_field(self.convenience.ground_adsorber_field?, body)?;
+            let cc_ty = api.runtime_type(VIA_CHARACTER_CONTROLLER)?;
+            let cc =
+                api.object_with_object(self.convenience.go_get_component?, player_body_go?, cc_ty)?;
+            let pos = state.noclip_pos.or(snapshot.player_pos)?;
+            Some((body, cc, adsorber, pos))
+        };
+        if snapshot.noclip_active
+            && let Some((body, cc, adsorber, mut pos)) = flight_targets()
+            && let Some(head) = head
+            && let (Some(set_enabled), Some(set_ground)) = (
+                self.convenience.controller_set_enabled,
+                self.convenience.player_set_ground,
+            )
+            && api.set_bool(set_enabled, cc, false).is_some()
+        {
+            state.char_ctrl_disabled = true;
+            state.noclip_player = Some(player.addr());
+            hooks::set_noclip_overrides(Some((cc, body, head, adsorber)));
+            let _ = api.set_bool(set_ground, player, true);
             let dt = state
                 .noclip_last_tick
                 .map_or(0.016, |prev| now.duration_since(prev).as_secs_f32())
                 .clamp(0.001, 0.1);
             state.noclip_last_tick = Some(now);
 
-            let mut pos = state
-                .noclip_pos
-                .or(snapshot.player_pos)
-                .unwrap_or([0.0, 0.0, 0.0]);
             if !is_blocking_game_keyboard() && !settings.free_cam {
-                let fwd = snapshot.camera_forward.unwrap_or_else(|| {
-                    let yaw = snapshot.camera_yaw.unwrap_or(0.0);
-                    let (sy, cy) = yaw.sin_cos();
-                    [-sy, 0.0, -cy]
-                });
-                // Horizontal right = normalize(cross(fwd, up)) = (-fwd.z, 0, fwd.x)
-                let rx = -fwd[2];
-                let rz = fwd[0];
-                let rlen = (rx * rx + rz * rz).sqrt().max(1e-4);
-                let right = [rx / rlen, 0.0, rz / rlen];
-
-                let mut delta = [0.0f32; 3];
-                if async_key_down(b'W' as u16) {
-                    delta[0] += fwd[0];
-                    delta[1] += fwd[1];
-                    delta[2] += fwd[2];
-                }
-                if async_key_down(b'S' as u16) {
-                    delta[0] -= fwd[0];
-                    delta[1] -= fwd[1];
-                    delta[2] -= fwd[2];
-                }
-                if async_key_down(b'D' as u16) {
-                    delta[0] += right[0];
-                    delta[2] += right[2];
-                }
-                if async_key_down(b'A' as u16) {
-                    delta[0] -= right[0];
-                    delta[2] -= right[2];
-                }
-                if async_key_down(VK_SPACE.0) || async_key_down(b'E' as u16) {
-                    delta[1] += 1.0;
-                }
-                if async_key_down(VK_CONTROL.0)
+                let yaw = snapshot
+                    .camera_yaw
+                    .filter(|yaw| yaw.is_finite())
+                    .unwrap_or(0.0);
+                let (sin, cos) = yaw.sin_cos();
+                let forward =
+                    i32::from(async_key_down(b'W' as u16)) - i32::from(async_key_down(b'S' as u16));
+                let strafe =
+                    i32::from(async_key_down(b'D' as u16)) - i32::from(async_key_down(b'A' as u16));
+                let ascend = async_key_down(VK_SPACE.0) || async_key_down(b'E' as u16);
+                let descend = async_key_down(VK_CONTROL.0)
                     || async_key_down(b'Q' as u16)
-                    || async_key_down(b'C' as u16)
-                {
-                    delta[1] -= 1.0;
-                }
+                    || async_key_down(b'C' as u16);
+                let delta = [
+                    -(forward as f32) * sin + strafe as f32 * cos,
+                    (i32::from(ascend) - i32::from(descend)) as f32,
+                    -(forward as f32) * cos - strafe as f32 * sin,
+                ];
                 let len_sq = delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2];
                 if len_sq > 1e-4 {
                     let inv = len_sq.sqrt().recip();
@@ -2717,6 +2723,9 @@ impl Game {
             self.set_character_position(api, player, Vec3::new(pos[0], pos[1], pos[2]), false);
             snapshot.player_pos = Some(pos);
         } else {
+            hooks::set_noclip_overrides(None);
+            snapshot.noclip_active = false;
+            state.noclip_player = None;
             state.noclip_last_tick = None;
             state.noclip_pos = None;
         }
@@ -2751,6 +2760,36 @@ impl Game {
             }
             if let Some(get_mid) = self.convenience.layer_get_motion_id {
                 snapshot.player_motion_id = api.integer(get_mid, layer0).map(|v| v as u32);
+            }
+
+            if snapshot.noclip_active
+                && snapshot.player_motion_bank_id == Some(1000)
+                && snapshot.player_motion_id == Some(310)
+                && snapshot
+                    .player_motion_frame
+                    .zip(snapshot.player_motion_end_frame)
+                    .is_some_and(|(frame, end)| frame >= end - 1.0)
+                && self
+                    .convenience
+                    .player_get_state
+                    .and_then(|get| api.u64(get, player))
+                    .is_some_and(noclip_is_airborne_action)
+                && let (Some(get_body_up), Some(get_mc), Some(change_motion)) = (
+                    self.item_adder.char_body_updater,
+                    self.convenience.body_get_motion_controller,
+                    self.convenience.mc_change_motion,
+                )
+                && let Some(body_up) = api.object(get_body_up, player)
+                && let Some(motion_controller) = api.object(get_mc, body_up)
+            {
+                let _ = api.call_void_i32_u32_u32_f32(
+                    change_motion,
+                    motion_controller,
+                    0,
+                    1000,
+                    160,
+                    0.0,
+                );
             }
         }
 
@@ -3172,8 +3211,11 @@ impl Game {
                 wallhack_yields_to_traversal(flags, was_yielding)
             });
         let wallhack_requested = settings.wallhack && !settings.noclip && !settings.freeze_position;
-        let want_active =
-            wallhack_requested && !native_traversal && !self.is_timeline_event_active(api);
+        let recovering_ground = state.ground_recovery.in_progress();
+        let want_active = wallhack_requested
+            && !native_traversal
+            && !recovering_ground
+            && !self.is_timeline_event_active(api);
         let inactive_state = if wallhack_requested && native_traversal {
             PlayerWallhackState::YieldingToTraversal
         } else {
@@ -3212,11 +3254,15 @@ impl Game {
                     let [gx, gy, gz] = wh.orig_gravity_dir;
                     let _ = api.set_vec3(set_grav, cc, Vec3::new(gx, gy, gz));
                 }
-                if !settings.noclip && !settings.freeze_position {
+                if !snapshot.noclip_active && !settings.freeze_position {
                     if let Some(set_enabled) = self.convenience.controller_set_enabled {
                         let _ = api.set_bool(set_enabled, cc, wh.orig_enabled);
                     }
-                    if !native_traversal && let Some(warp) = self.convenience.controller_warp {
+                    if !native_traversal
+                        && !snapshot.noclip_waiting
+                        && !recovering_ground
+                        && let Some(warp) = self.convenience.controller_warp
+                    {
                         let _ = api.call_void(warp, cc);
                     }
                 }
@@ -3531,15 +3577,68 @@ pub(crate) fn is_infinite_item_id(item_id: i32) -> bool {
 }
 
 // chainsaw.PlayerDefine.State
+const PLAYER_STATE_JUMP: u64 = 1 << 5;
+const PLAYER_STATE_TERRAIN_ACTION: u64 = 1 << 14;
 const PLAYER_STATE_FALL: u64 = 1 << 15;
+const PLAYER_STATE_TERRAIN_ACTION_JUMP: u64 = 1 << 22;
 const PLAYER_STATE_LANDING: u64 = 1 << 25;
+const PLAYER_STATE_TERRAIN_UP_WITH_PARTNER: u64 = 1 << 32;
+const PLAYER_STATE_TERRAIN_ACTION_2M: u64 = 1 << 34;
+const PLAYER_STATE_TERRAIN_ACTION_WINDOW: u64 = 1 << 36;
+const PLAYER_STATE_TERRAIN_UP_WITH_PARTNER_1M: u64 = 1 << 37;
 const PLAYER_STATE_JACKED: u64 = 1 << 40;
 const PLAYER_STATE_LADDER: u64 = 1 << 48;
 
+fn noclip_is_airborne_action(state: u64) -> bool {
+    state & (PLAYER_STATE_FALL | PLAYER_STATE_JUMP | PLAYER_STATE_TERRAIN_ACTION_JUMP) != 0
+}
+
 fn wallhack_yields_to_traversal(state: u64, was_yielding: bool) -> bool {
-    // Drop Down starts with Jacked. Let the engine finish any ensuing fall and landing.
-    state & (PLAYER_STATE_LADDER | PLAYER_STATE_JACKED) != 0
+    // Vault Over uses TerrainAction, while Drop Down starts with Jacked.
+    // Let the engine keep gravity and collision until any ensuing landing finishes.
+    const TRAVERSAL_STATES: u64 = PLAYER_STATE_TERRAIN_ACTION
+        | PLAYER_STATE_TERRAIN_ACTION_JUMP
+        | PLAYER_STATE_TERRAIN_UP_WITH_PARTNER
+        | PLAYER_STATE_TERRAIN_ACTION_2M
+        | PLAYER_STATE_TERRAIN_ACTION_WINDOW
+        | PLAYER_STATE_TERRAIN_UP_WITH_PARTNER_1M
+        | PLAYER_STATE_JACKED
+        | PLAYER_STATE_LADDER;
+    state & TRAVERSAL_STATES != 0
         || (was_yielding && state & (PLAYER_STATE_FALL | PLAYER_STATE_LANDING) != 0)
+}
+
+pub(super) fn player_recovery_has_landed(state: u64) -> bool {
+    state & PLAYER_STATE_JUMP == 0 && !wallhack_yields_to_traversal(state, true)
+}
+
+pub(super) fn noclip_can_take_control(has_control: bool, state: Option<u64>) -> bool {
+    // Treat airborne flags as an entry guard. Relinquishing an active flight would
+    // restore gravity at the exact point where the simulated footing is needed.
+    has_control || state.is_some_and(player_recovery_has_landed)
+}
+
+#[cfg(test)]
+#[test]
+fn noclip_holds_altitude_on_airborne_flags_after_entry() {
+    let edge_jump = PLAYER_STATE_TERRAIN_ACTION
+        | PLAYER_STATE_TERRAIN_ACTION_JUMP
+        | PLAYER_STATE_JUMP
+        | PLAYER_STATE_FALL;
+    assert!(noclip_can_take_control(false, Some(1))); // Idle
+    assert!(!noclip_can_take_control(false, Some(edge_jump)));
+    assert!(!noclip_can_take_control(false, None));
+    assert!(noclip_can_take_control(true, Some(edge_jump)));
+    assert!(noclip_can_take_control(true, Some(PLAYER_STATE_LANDING)));
+}
+
+#[cfg(test)]
+#[test]
+fn noclip_airborne_action_monitor_ignores_grounded_state() {
+    assert!(!noclip_is_airborne_action(1));
+    assert!(noclip_is_airborne_action(PLAYER_STATE_FALL));
+    assert!(noclip_is_airborne_action(PLAYER_STATE_JUMP));
+    assert!(noclip_is_airborne_action(PLAYER_STATE_TERRAIN_ACTION_JUMP));
 }
 
 const WALLHACK_STEP_UP_MAX: f32 = 0.45;
@@ -3621,8 +3720,11 @@ pub(super) fn step_wallhack_ground_y(
 mod wallhack_tests {
     use super::{
         AimRaycast, PLAYER_STATE_FALL, PLAYER_STATE_JACKED, PLAYER_STATE_LADDER,
-        PLAYER_STATE_LANDING, select_wallhack_ground_y, step_wallhack_ground_y,
-        wallhack_drop_floor, wallhack_yields_to_traversal,
+        PLAYER_STATE_LANDING, PLAYER_STATE_TERRAIN_ACTION, PLAYER_STATE_TERRAIN_ACTION_2M,
+        PLAYER_STATE_TERRAIN_ACTION_JUMP, PLAYER_STATE_TERRAIN_ACTION_WINDOW,
+        PLAYER_STATE_TERRAIN_UP_WITH_PARTNER, PLAYER_STATE_TERRAIN_UP_WITH_PARTNER_1M,
+        select_wallhack_ground_y, step_wallhack_ground_y, wallhack_drop_floor,
+        wallhack_yields_to_traversal,
     };
 
     #[test]
@@ -3660,11 +3762,24 @@ mod wallhack_tests {
 
     #[test]
     fn wallhack_yields_to_native_traversal_through_landing() {
-        assert!(wallhack_yields_to_traversal(PLAYER_STATE_LADDER, false));
-        assert!(wallhack_yields_to_traversal(PLAYER_STATE_JACKED, false));
-        assert!(wallhack_yields_to_traversal(PLAYER_STATE_FALL, true));
-        assert!(wallhack_yields_to_traversal(PLAYER_STATE_LANDING, true));
-        assert!(!wallhack_yields_to_traversal(0, true));
+        for traversal in [
+            PLAYER_STATE_TERRAIN_ACTION,
+            PLAYER_STATE_TERRAIN_ACTION_JUMP,
+            PLAYER_STATE_TERRAIN_UP_WITH_PARTNER,
+            PLAYER_STATE_TERRAIN_ACTION_2M,
+            PLAYER_STATE_TERRAIN_ACTION_WINDOW,
+            PLAYER_STATE_TERRAIN_UP_WITH_PARTNER_1M,
+            PLAYER_STATE_LADDER,
+            PLAYER_STATE_JACKED,
+        ] {
+            let yielding = wallhack_yields_to_traversal(traversal, false);
+            assert!(yielding, "Wallhack did not yield for {traversal:#x}");
+            let falling = wallhack_yields_to_traversal(PLAYER_STATE_FALL, yielding);
+            assert!(falling);
+            let landing = wallhack_yields_to_traversal(PLAYER_STATE_LANDING, falling);
+            assert!(landing);
+            assert!(!wallhack_yields_to_traversal(1, landing)); // Idle
+        }
         assert!(!wallhack_yields_to_traversal(PLAYER_STATE_FALL, false));
         assert!(!wallhack_yields_to_traversal(PLAYER_STATE_LANDING, false));
     }

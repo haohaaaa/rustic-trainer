@@ -11,9 +11,9 @@ use crate::config::{
     MIN_SPEED, MIN_WEAPON_RATE, MotionBankPreset, MotionFavorite, SkeletonPreset,
 };
 use crate::game::{
-    ActionRequests, CharacterSpawnAction, CharacterSpawnStatus, MeshPartsAction,
-    MeshPartsBatchAction, MeshPartsChange, MeshPartsView, MotionPlayRequest, MotionTarget,
-    OutfitStatus, PartnerControlStatus, PlayerControlAction, PlayerControlStatus,
+    ActionRequests, CharacterSpawnAction, CharacterSpawnStatus, GroundRecoveryStatus,
+    MeshPartsAction, MeshPartsBatchAction, MeshPartsChange, MeshPartsView, MotionPlayRequest,
+    MotionTarget, OutfitStatus, PartnerControlStatus, PlayerControlAction, PlayerControlStatus,
     PlayerControlView, PlayerOutfitView, SpawnCharacter, playable_kind_label,
 };
 use crate::input::HotkeySlot;
@@ -2936,12 +2936,12 @@ pub(super) fn draw_teleport_card(
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled(
-                interactive && caps.teleport,
+                interactive && caps.noclip,
                 egui::Checkbox::new(&mut state.cheats.noclip, hl(ui, "NoClip / Fly")),
             )
-            .on_hover_text(
-                "Free 3D flight without fall animation (WASD + Space/E up + Ctrl/Q/C down + Shift fast)",
-            );
+            .on_hover_text(super::i18n::t(ui,
+                "Walk through walls and stand in midair. WASD moves horizontally, Space/E rises, Ctrl/Q/C descends, and Shift moves faster.",
+            ));
             draw_inline_hotkey_control(
                 ui,
                 HotkeySlot::NoClip,
@@ -2959,6 +2959,9 @@ pub(super) fn draw_teleport_card(
             .on_hover_text(
                 "Pass through barriers while tracking slopes and stairs. Press E while hovering to descend to terrain below.",
             );
+            if state.cheats.noclip && snapshot.noclip_waiting {
+                ui.small(super::i18n::t(ui, "Waiting for normal movement..."));
+            }
         });
 
         ui.horizontal_wrapped(|ui| {
@@ -2998,6 +3001,46 @@ pub(super) fn draw_teleport_card(
                 .suffix(" m/s")
                 .themed(),
             );
+        });
+
+        ui.horizontal_wrapped(|ui| {
+            use GroundRecoveryStatus as Status;
+
+            let blocked = state.cheats.ground_recovery_blocked();
+            if ui
+                .add_enabled(
+                    interactive
+                        && caps.ground_recovery
+                        && snapshot.player_pos.is_some()
+                        && !blocked
+                        && snapshot.ground_recovery != Status::Landing,
+                    egui::Button::new(hl(ui, "Recover footing")),
+                )
+                .on_hover_text(super::i18n::t(
+                    ui,
+                    "Find solid ground below you or return to the game's last recovery point.",
+                ))
+                .on_disabled_hover_text(super::i18n::t(
+                    ui,
+                    if blocked {
+                        "Disable flight and position or animation locks to recover."
+                    } else {
+                        "Unavailable"
+                    },
+                ))
+                .clicked()
+            {
+                state.actions.recover_ground = true;
+            }
+            let message = match snapshot.ground_recovery {
+                Status::Idle => return,
+                Status::Landing => "Landing...",
+                Status::Recovered => "Footing restored.",
+                Status::NoGround => "No safe ground found. Pick a landing point with Aim target.",
+                Status::Blocked => "Resume player control to recover.",
+                Status::Failed => "Could not confirm a landing.",
+            };
+            ui.small(super::i18n::t(ui, message));
         });
 
         // 3D Aim Laser Preview & Click-on-Screen Placement
