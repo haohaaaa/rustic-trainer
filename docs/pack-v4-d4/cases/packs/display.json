@@ -1,0 +1,48 @@
+{
+	"schema": 4,
+	"id": "display",
+	"version": "1.0.0",
+	"name": "Display",
+	"layers": {
+		"dark": {
+			"files": {
+				"demo/hud.tex": "dark.bin"
+			}
+		},
+		"high": {
+			"files": {
+				"demo/lines.tex": "lines.bin"
+			}
+		}
+	},
+	"overlay": {
+		"dependencies": {
+			"atlas": ["^1.0.0"]
+		},
+		"groups": [
+			{
+				"id": "mode",
+				"mode": "single",
+				"label": "Contrast",
+				"options": [
+					{
+						"id": "low",
+						"label": "low"
+					},
+					{
+						"id": "high",
+						"label": "high",
+						"layers": ["high"]
+					}
+				]
+			}
+		],
+		"overrides": [
+			{
+				"overlay": "atlas",
+				"port": "display",
+				"layers": ["dark"]
+			}
+		]
+	}
+}

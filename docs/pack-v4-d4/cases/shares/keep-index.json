@@ -1,0 +1,40 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Boots",
+	"packs": {
+		"atlas": "1.1.0",
+		"socks": "1.0.0"
+	},
+	"base": {
+		"parts": ["atlas:base"]
+	},
+	"patches": [
+		{
+			"pack": "socks",
+			"entry": "wear",
+			"variant": "default",
+			"selections": {}
+		},
+		{
+			"edits": [
+				{
+					"op": "hide",
+					"slot": {
+						"key": 42
+					}
+				}
+			]
+		},
+		{
+			"edits": [
+				{
+					"op": "hide",
+					"slot": {
+						"key": 41
+					}
+				}
+			]
+		}
+	]
+}
