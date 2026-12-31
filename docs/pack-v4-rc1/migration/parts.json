@@ -17,6 +17,7 @@
 				"parts": {
 					"body": {
 						"label": "Example body",
+						"reusable": true,
 						"pfb": "_example/body.pfb",
 						"preview": [],
 						"layers": ["body"],
