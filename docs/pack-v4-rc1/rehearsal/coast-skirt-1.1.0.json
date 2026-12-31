@@ -1,0 +1,75 @@
+{
+	"schema": 4,
+	"id": "coast-skirt",
+	"name": "Coast Skirt",
+	"version": "1.1.0",
+	"layers": {
+		"mesh": {
+			"files": {
+				"trial/skirt.pfb.17": "assets/skirt.bin"
+			}
+		},
+		"white": {
+			"files": {
+				"trial/skirt.tex": "assets/white.bin"
+			}
+		},
+		"black": {
+			"files": {
+				"trial/skirt.tex": "assets/black.bin"
+			}
+		},
+		"red": {
+			"files": {
+				"trial/skirt.tex": "assets/red.bin"
+			}
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"exports": {
+					"parts": ["skirt"]
+				},
+				"parts": {
+					"skirt": {
+						"label": "Coast Skirt",
+						"key": 20,
+						"pfb": "trial/skirt.pfb",
+						"reusable": true,
+						"layers": ["mesh"],
+						"requires_fit": {
+							"lower_body": ["weekend-set:regular"]
+						},
+						"groups": [
+							{
+								"id": "dye",
+								"label": "Color",
+								"mode": "single",
+								"default": "black",
+								"options": [
+									{
+										"id": "white",
+										"label": "White",
+										"layers": ["white"]
+									},
+									{
+										"id": "black",
+										"label": "Black",
+										"layers": ["black"]
+									},
+									{
+										"id": "red",
+										"label": "Red",
+										"layers": ["red"]
+									}
+								]
+							}
+						]
+					}
+				}
+			}
+		}
+	}
+}

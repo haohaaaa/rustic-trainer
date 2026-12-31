@@ -1,0 +1,176 @@
+{
+	"schema": 4,
+	"id": "weekend-set",
+	"name": "Weekend Set",
+	"version": "1.0.0",
+	"layers": {
+		"body": {
+			"files": {
+				"trial/body.pfb.17": "assets/body.bin"
+			}
+		},
+		"pants": {
+			"files": {
+				"trial/pants.pfb.17": "assets/pants.bin"
+			}
+		},
+		"shoes_mesh": {
+			"files": {
+				"trial/shoes.pfb.17": "assets/shoes.bin"
+			}
+		},
+		"shoes_white": {
+			"files": {
+				"trial/shoes.tex": "assets/white.bin"
+			}
+		},
+		"shoes_black": {
+			"files": {
+				"trial/shoes.tex": "assets/black.bin"
+			}
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"exports": {
+					"profiles": ["regular"]
+				},
+				"parts": {
+					"body": {
+						"key": 10,
+						"pfb": "trial/body.pfb",
+						"layers": ["body"],
+						"provides": {
+							"lower_body": "weekend-set:regular"
+						}
+					},
+					"pants": {
+						"key": 20,
+						"pfb": "trial/pants.pfb",
+						"layers": ["pants"],
+						"requires_fit": {
+							"lower_body": ["weekend-set:regular"]
+						}
+					},
+					"shoes": {
+						"key": 30,
+						"pfb": "trial/shoes.pfb",
+						"layers": ["shoes_mesh"],
+						"groups": [
+							{
+								"id": "dye",
+								"label": "Shoe Color",
+								"mode": "single",
+								"default": "white",
+								"options": [
+									{
+										"id": "white",
+										"label": "White",
+										"layers": ["shoes_white"]
+									},
+									{
+										"id": "black",
+										"label": "Black",
+										"layers": ["shoes_black"]
+									}
+								]
+							}
+						]
+					}
+				},
+				"entries": [
+					{
+						"id": "weekend",
+						"label": "Weekend Outfit",
+						"targets": ["player", "partner"],
+						"equip": {
+							"mode": "compose",
+							"base_parts": ["body"]
+						},
+						"groups": [
+							{
+								"id": "bottom",
+								"label": "Bottom",
+								"mode": "single",
+								"default": "pants",
+								"options": [
+									{
+										"id": "pants",
+										"label": "Pants",
+										"parts": ["pants"]
+									},
+									{
+										"id": "skirt",
+										"label": "Skirt",
+										"dependencies": {
+											"coast-skirt": ["^1.0.0"]
+										},
+										"parts": [
+											{
+												"part": "coast-skirt:skirt",
+												"bind": {
+													"dye": "color"
+												}
+											}
+										]
+									}
+								]
+							},
+							{
+								"id": "color",
+								"from": {
+									"part": "coast-skirt:skirt",
+									"group": "dye"
+								},
+								"when": {
+									"bottom": "skirt"
+								},
+								"dependencies": {
+									"coast-skirt": ["^1.0.0"]
+								},
+								"default": "white"
+							},
+							{
+								"id": "shoes",
+								"label": "Shoes",
+								"mode": "single",
+								"default": "none",
+								"options": [
+									{
+										"id": "none",
+										"label": "None"
+									},
+									{
+										"id": "match",
+										"label": "Matching Shoes",
+										"parts": [
+											{
+												"part": "shoes",
+												"bind": {
+													"dye": "color"
+												}
+											}
+										]
+									}
+								]
+							}
+						],
+						"constraints": [
+							{
+								"when": {
+									"bottom": "pants"
+								},
+								"forbid": {
+									"shoes": ["match"]
+								},
+								"reason": "Matching shoes can only be worn with the skirt."
+							}
+						]
+					}
+				]
+			}
+		}
+	}
+}

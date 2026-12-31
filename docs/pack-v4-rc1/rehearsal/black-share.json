@@ -1,0 +1,19 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Weekend Black Skirt",
+	"packs": {
+		"weekend-set": "1.0.0",
+		"coast-skirt": "1.0.0"
+	},
+	"base": {
+		"pack": "weekend-set",
+		"entry": "weekend",
+		"selections": {
+			"bottom": "skirt",
+			"color": "black",
+			"shoes": "match"
+		}
+	},
+	"patches": []
+}
