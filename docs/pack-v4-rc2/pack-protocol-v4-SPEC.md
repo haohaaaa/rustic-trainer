@@ -1,6 +1,6 @@
 # Runtime Pack 4 · RC2 候选协议
 
-**RC2 设计冻结，尚未发布。** 当前发布仍使用 Pack 3。RC2 与 RC1、D1 至 D4 共用目标版本数字。引用旧目录的 JSON 仅作为固定输入，判定一律用本目录的 SPEC 和 Schema。评审和互操作时须明确使用本目录中的整套规范，不得混用不同草案或向文件添加草案标志。[设计与理由](design-RESEARCH.md) · [验证矩阵](cases-VERIFICATION.md)。
+**RC2 设计冻结，尚未发布。** 当前发布仍使用 Pack 3。样例 JSON 仅作为固定输入，判定一律用本目录的 SPEC 和 Schema。评审和互操作时须明确使用本目录中的整套规范，不得混用不同草案或向文件添加草案标志。[设计与理由](design-RESEARCH.md) · [验证矩阵](cases-VERIFICATION.md)。
 
 ## P1　范围与判定
 
@@ -58,7 +58,7 @@
 
 **活动图。** 由所有直接使用项出发，包括直选公开部件。加入包级边和实际使用的入口、overlay、分支、活动 from 组、实例部件、选中选项与命中规则的边。每个被依赖包递归加入其包级边，即使仅约束版本。读部件参数声明只需定义包及其包级前提，实例化才取用部件内部依赖。使用某层不激活所有者的入口或 overlay。保留重放所需前缀的边，合并同包的全部有效范围。一个包只能对应一个发布实例。活动环硬拒绝并列出环，未选边不阻断。依赖图不决定覆盖顺序。
 
-例见 [atlas](../pack-v4-rc1/cases/packs/atlas.json)。取用 base 不要求 wet_body 使用的 atlas-fx，不引入 HUD。仅启用 [display](../pack-v4-rc1/cases/packs/display.json) 也不能替用户打开 atlas 的 overlay。
+例见 [atlas](cases/assembly/packs/atlas.json)。取用 base 不要求 wet_body 使用的 atlas-fx，不引入 HUD。仅启用 [display](cases/assembly/packs/display.json) 也不能替用户打开 atlas 的 overlay。
 
 ## P6　选择、条件和约束
 
@@ -79,7 +79,7 @@
 
 先从明确指定的已有值或默认值开始，再应用本次预设，最后叠加显式选择。规则只读取最终选择，全部同时判定，不改选择、不递归触发其他规则。不存在的组、选项、值类型错误和重复值均拒绝。缺依赖时禁止悄悄改用另一项。允许编辑未启用的选择以解除阻塞。已启用项的变更失败时保留上次结果。
 
-`constraints` 的 `when` 命中时，`forbid` 字典中任一单选值落入禁止列表或任一多选值与该列表有交集，即硬拒绝，并报告 `reason`。所有声明的选择、条件和约束须引用所属表的有效组和值。仅 O2 明确的非活动组可缺席。约束先于部件实例化，禁止用规则回写选择或触发另一条规则。例见 [weekend](../pack-v4-rc1/cases/packs/wardrobe.json)，裤子不允许选裙子配色的鞋。
+`constraints` 的 `when` 命中时，`forbid` 字典中任一单选值落入禁止列表或任一多选值与该列表有交集，即硬拒绝，并报告 `reason`。所有声明的选择、条件和约束须引用所属表的有效组和值。仅 O2 明确的非活动组可缺席。约束先于部件实例化，禁止用规则回写选择或触发另一条规则。例见 [weekend](cases/assembly/packs/wardrobe.json)，裤子不允许选裙子配色的鞋。
 
 ## P7　资源归并与提交
 

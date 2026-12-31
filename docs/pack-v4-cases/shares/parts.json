@@ -1,8 +1,0 @@
-{
-	"format": "re4r-outfit",
-	"version": 2,
-	"name": "Body only",
-	"packs": { "atelier-body": "1.1.0", "atelier-skin": "1.2.0" },
-	"base": { "parts": [{ "pack": "atelier-body", "part": "body" }] },
-	"patches": []
-}

@@ -1,6 +1,0 @@
-{"format":"re4r-outfit","version":2,"name":"X","packs":{"x":"1.0.0"},"base":null,"patches":[]}
-{"format":"re4r-outfit","version":2,"name":"X","packs":{"x":"1.0.0"},"base":{"pack":"x","entry":"a","selections":{"color":"blue"}},"patches":[]}
-{"format":"re4r-outfit","version":2,"name":"X","packs":{"x":"1.0.0"},"base":null,"patches":[{"pack":"x","entry":"a","selections":{"pack":{},"entry":{}}}]}
-{"format":"re4r-outfit","version":2,"name":"X","packs":{"x":"1.0.0"},"base":{"pack":"x","entry":"a","variant":"bad","selections":{"pack":{},"entry":{}}},"patches":[]}
-{"format":"re4r-outfit","version":2,"name":"X","packs":{"x":"^1.0.0"},"base":{"parts":[{"pack":"x","part":"a"}]},"patches":[]}
-{"format":"re4r-outfit","version":2,"name":"X","packs":{"x":"1.0.0"},"base":{"pack":"x","entry":"a","selections":{"pack":{},"entry":{"g":["a","a"]}}},"patches":[]}

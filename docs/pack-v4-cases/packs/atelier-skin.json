@@ -1,8 +1,0 @@
-{
-	"schema": 4,
-	"id": "atelier-skin",
-	"name": "Skin library",
-	"version": "1.2.0",
-	"exports": { "layers": ["skin"] },
-	"layers": { "skin": { "files": { "demo/skin.tex": "skin.bin" } } }
-}

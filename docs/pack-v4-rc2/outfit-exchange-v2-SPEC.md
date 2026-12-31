@@ -14,9 +14,9 @@
 | patches               | 有序 patch 入口请求或非空 `{"edits":[...]}` 批次，可交错                                            |
 | unsafe                | 来源的保留请求曾需要 O5 确认，缺省假，绝不代表已获批准                                              |
 
-入口请求带 pack、entry 和完整 selections，含空表。仅 patch 必填且允许 variant。presentation 是接受的推荐项目名集合，缺省为空。保存选项 ID，按 P6 写出多选集合，禁止用预设替代。只存活动组。入口内锁定的参数或默认值由声明者负责维持 P3 兼容。见 [tail](../pack-v4-rc1/cases/shares/tail.json)。
+入口请求带 pack、entry 和完整 selections，含空表。仅 patch 必填且允许 variant。presentation 是接受的推荐项目名集合，缺省为空。保存选项 ID，按 P6 写出多选集合，禁止用预设替代。只存活动组。入口内锁定的参数或默认值由声明者负责维持 P3 兼容。见 [tail](cases/assembly/shares/tail.json)。
 
-直接基础和直接批次共用限定名 `pack:part` 或带 part、可选 as 和 with 的实例形式。批次将这些字段与 op 平铺。按导出时发布，参数化直选须写全 with，零参数必须省略。输入为裸串、对象省略 with、直接 add 或 replace 省略 with 时，均以空的已记录参数表进入 X3。禁止在版本判断前按新部件的参数数目拒绝旧写法。显式写空对象仍为结构错误。只允许公开部件。仅 add、hide、replace，可使用具体 slot，禁止公开请求嵌入作者层、逻辑分支槽名、bind、parts_off、override 或授权。后两种编辑可通过公开入口请求执行。见 [direct](../pack-v4-rc1/cases/shares/direct.json) 和 [original](../pack-v4-rc1/cases/shares/original.json)。
+直接基础和直接批次共用限定名 `pack:part` 或带 part、可选 as 和 with 的实例形式。批次将这些字段与 op 平铺。按导出时发布，参数化直选须写全 with，零参数必须省略。输入为裸串、对象省略 with、直接 add 或 replace 省略 with 时，均以空的已记录参数表进入 X3。禁止在版本判断前按新部件的参数数目拒绝旧写法。显式写空对象仍为结构错误。只允许公开部件。仅 add、hide、replace，可使用具体 slot，禁止公开请求嵌入作者层、逻辑分支槽名、bind、parts_off、override 或授权。后两种编辑可通过公开入口请求执行。见 [direct](cases/assembly/shares/direct.json) 和 [original](cases/assembly/shares/original.json)。
 
 ## X2　重放和确认
 
@@ -44,7 +44,7 @@
 1. 有局部显式 default 时使用它。from 未声明局部默认时检查来源组的显式 default。类型、集合成员与活动条件均须合法。
 2. 两处均无显式默认时，multi 使用空集 `[]`，single 转显式迁移，不能用 P6 的首项。条件假导致不活动的组不补值，若旧表中已有该组值则不能静默丢弃。
 3. 对裸串与省略 with 的直选按同一逻辑补参数。得到非空表时，另存须写成带完整 with 的对象，保留原 as、操作、定位与顺序。新发布没有参数时不产生空 with。若同一部件发布精确相同却缺已有参数，直接拒绝。
-4. 每项列明请求位置、声明包、记录和安装版本、组、推定取值及取值依据。新增依赖、无法满足的约束或非法绑定不因补值成功而获准。例见[升级前的帽子](../pack-v4-rc1/cases/shares/hat.json)和[帽子新版](../pack-v4-rc1/cases/updates/hatpack.json)。
+4. 每项列明请求位置、声明包、记录和安装版本、组、推定取值及取值依据。新增依赖、无法满足的约束或非法绑定不因补值成功而获准。例见[升级前的帽子](cases/assembly/shares/hat.json)和[帽子新版](cases/assembly/updates/hatpack.json)。
 
 用户接受版本与补值差异后方可应用，保存新配方改用实际版本和完整选择。迁移必须经重新选取、完整验证及显式另存。兼容推定依赖作者守约，不能证明某组历史上是否存在，不能认证同版本字节或检测所有暗改。
 
@@ -64,6 +64,6 @@
 - **第一遍**按编号依次尝试各自的集合。保留这一步，避免与另一件仍有副作用的作品连在一起后错失可独立删除的机会。
 - **第二遍**仅在第一遍无成功时执行。任意两个集合共享至少一个批次即相连，包括只在中间编辑相交的情况。把直接或间接相连的全部集合合并，直至分量间无共同批次。按每个分量最小编号升序尝试它的完整并集。同轮相同批次集合只试一次。不能删分量中的单项编辑，也不能因连通而跳过第 3 步验证。
 
-例如先一次加帽子和眼镜，再分别隐藏，两集合为 `{1,2}`、`{1,3}`。第一遍均不可删，第二遍试 `{1,2,3}`。若批次 1 同时关闭了仍可见身体的一个新索引，删除后关闭状态改变，必须保留。若基础为 null，删光后违反 X1 的候选也须保留。对照 [pair-add](../pack-v4-rc1/cases/shares/pair-add.json) 和 [keep-index](../pack-v4-rc1/cases/shares/keep-index.json)。
+例如先一次加帽子和眼镜，再分别隐藏，两集合为 `{1,2}`、`{1,3}`。第一遍均不可删，第二遍试 `{1,2,3}`。若批次 1 同时关闭了仍可见身体的一个新索引，删除后关闭状态改变，必须保留。若基础为 null，删光后违反 X1 的候选也须保留。对照 [pair-add](cases/assembly/shares/pair-add.json) 和 [keep-index](cases/assembly/shares/keep-index.json)。
 
 每次成功严格减批。只保证该顺序下不再可删，不要求全局最短。已规范导出在相同上下文下再次导入并导出应保持名称、版本、请求、选择和顺序，忽略对象键序、集合顺序及等价缺省。更换目标或升级后只按保留请求重验，不保证被删历史在新上下文也无贡献。
