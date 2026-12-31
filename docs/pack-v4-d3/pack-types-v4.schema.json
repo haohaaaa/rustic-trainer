@@ -1,0 +1,463 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Runtime Pack 4 — shared definitions (review draft 3)",
+	"$comment": "Reference individual definitions. This file is not a manifest entry point.",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[a-z0-9_-]+$"
+		},
+		"packId": {
+			"$ref": "#/$defs/id",
+			"not": {
+				"const": "vanilla"
+			}
+		},
+		"label": {
+			"type": "string",
+			"pattern": "\\S"
+		},
+		"ids": {
+			"type": "array",
+			"uniqueItems": true,
+			"items": {
+				"$ref": "#/$defs/id"
+			}
+		},
+		"ref": {
+			"type": "string",
+			"pattern": "^(?:[a-z0-9_-]+:)?[a-z0-9_-]+$",
+			"not": {
+				"pattern": "^vanilla:"
+			}
+		},
+		"refs": {
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/ref"
+			}
+		},
+		"version": {
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
+		},
+		"dependencies": {
+			"type": "object",
+			"propertyNames": {
+				"$ref": "#/$defs/packId"
+			},
+			"additionalProperties": {
+				"type": "array",
+				"minItems": 1,
+				"uniqueItems": true,
+				"items": {
+					"type": "string",
+					"pattern": "^(?:[<>]=?|[=~^])?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?: +(?:[<>]=?|[=~^])?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)*$"
+				}
+			}
+		},
+		"path": {
+			"type": "string",
+			"minLength": 1,
+			"not": {
+				"pattern": "^/|//|/$|[ .](?:/|$)|[\\\\:*?\"<>|\\u0000-\\u001f\\u007f-\\u009f]"
+			}
+		},
+		"preview": {
+			"type": "array",
+			"uniqueItems": true,
+			"items": {
+				"$ref": "#/$defs/path"
+			}
+		},
+		"official": {
+			"type": "string",
+			"pattern": "^(core|std)\\.[a-z][a-z0-9_]*\\.v[1-9][0-9]*$"
+		},
+		"vendor": {
+			"type": "object",
+			"propertyNames": {
+				"pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){2,}[a-z][a-z0-9_]*\\.v[1-9][0-9]*$",
+				"not": {
+					"pattern": "^(?:core|std|sys|internal)\\."
+				}
+			},
+			"additionalProperties": {
+				"type": "object"
+			}
+		},
+		"extras": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"official": {
+					"type": "object",
+					"propertyNames": {
+						"pattern": "^(core|std)\\.[a-z][a-z0-9_]*(?:\\.v[1-9][0-9]*)?$"
+					}
+				},
+				"vendor": {
+					"type": "object",
+					"propertyNames": {
+						"pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){2,}[a-z][a-z0-9_]*(?:\\.v[1-9][0-9]*)?$",
+						"not": {
+							"pattern": "^(?:core|std|sys|internal)\\."
+						}
+					}
+				}
+			}
+		},
+		"localExtensions": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"official": {
+					"type": "object",
+					"propertyNames": {
+						"$ref": "#/$defs/official"
+					},
+					"additionalProperties": {
+						"type": "object"
+					}
+				},
+				"vendor": {
+					"$ref": "#/$defs/vendor"
+				}
+			}
+		},
+		"values": {
+			"type": "object",
+			"propertyNames": {
+				"$ref": "#/$defs/id"
+			},
+			"additionalProperties": {
+				"oneOf": [
+					{
+						"$ref": "#/$defs/id"
+					},
+					{
+						"$ref": "#/$defs/ids"
+					}
+				]
+			}
+		},
+		"condition": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/id"
+				},
+				{
+					"type": "object",
+					"minProperties": 1,
+					"additionalProperties": false,
+					"properties": {
+						"all": {
+							"$ref": "#/$defs/ids",
+							"minItems": 1
+						},
+						"none": {
+							"$ref": "#/$defs/ids",
+							"minItems": 1
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["in"],
+					"properties": {
+						"in": {
+							"$ref": "#/$defs/ids",
+							"minItems": 1
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["not"],
+					"properties": {
+						"not": {
+							"$ref": "#/$defs/ids",
+							"minItems": 1
+						}
+					}
+				}
+			]
+		},
+		"effect": {
+			"type": "object",
+			"properties": {
+				"layers": {
+					"$ref": "#/$defs/refs"
+				},
+				"dependencies": {
+					"$ref": "#/$defs/dependencies"
+				},
+				"extensions": {
+					"$ref": "#/$defs/localExtensions"
+				},
+				"extras": {
+					"$ref": "#/$defs/extras"
+				}
+			}
+		},
+		"choiceFields": {
+			"$ref": "#/$defs/effect",
+			"required": ["id", "label"],
+			"properties": {
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"label": {
+					"$ref": "#/$defs/label"
+				},
+				"preview": {
+					"$ref": "#/$defs/preview"
+				}
+			}
+		},
+		"ruleFields": {
+			"$ref": "#/$defs/effect",
+			"required": ["when"],
+			"properties": {
+				"when": {
+					"$ref": "#/$defs/when"
+				}
+			}
+		},
+		"groupFields": {
+			"type": "object",
+			"required": ["id", "label", "mode", "options"],
+			"properties": {
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"label": {
+					"$ref": "#/$defs/label"
+				},
+				"mode": {
+					"enum": ["single", "multi"]
+				},
+				"options": {
+					"type": "array",
+					"minItems": 1
+				},
+				"default": true,
+				"extras": {
+					"$ref": "#/$defs/extras"
+				}
+			},
+			"if": {
+				"properties": {
+					"mode": {
+						"const": "single"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"default": {
+						"$ref": "#/$defs/id"
+					}
+				}
+			},
+			"else": {
+				"properties": {
+					"default": {
+						"$ref": "#/$defs/ids"
+					}
+				}
+			}
+		},
+		"groups": {
+			"type": "array",
+			"items": {
+				"oneOf": [
+					{
+						"$ref": "#/$defs/group"
+					},
+					{
+						"$ref": "#/$defs/use"
+					}
+				]
+			}
+		},
+		"rules": {
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/ruleFields",
+				"unevaluatedProperties": false
+			}
+		},
+		"presets": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["id", "label", "selections"],
+				"properties": {
+					"id": {
+						"$ref": "#/$defs/id"
+					},
+					"label": {
+						"$ref": "#/$defs/label"
+					},
+					"selections": {
+						"$ref": "#/$defs/values"
+					},
+					"reset_to_defaults": {
+						"type": "boolean"
+					},
+					"extras": {
+						"$ref": "#/$defs/extras"
+					}
+				}
+			}
+		},
+		"qualified": {
+			"type": "string",
+			"pattern": "^[a-z0-9_-]+:[a-z0-9_-]+$",
+			"not": {
+				"pattern": "^vanilla:"
+			}
+		},
+		"when": {
+			"type": "object",
+			"minProperties": 1,
+			"propertyNames": {
+				"$ref": "#/$defs/id"
+			},
+			"additionalProperties": {
+				"$ref": "#/$defs/condition"
+			}
+		},
+		"constraints": {
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["when", "forbid", "reason"],
+				"properties": {
+					"when": {
+						"$ref": "#/$defs/when"
+					},
+					"forbid": {
+						"type": "object",
+						"minProperties": 1,
+						"propertyNames": {
+							"$ref": "#/$defs/id"
+						},
+						"additionalProperties": {
+							"$ref": "#/$defs/ids",
+							"minItems": 1
+						}
+					},
+					"reason": {
+						"$ref": "#/$defs/label"
+					}
+				}
+			}
+		},
+		"group": {
+			"$ref": "#/$defs/groupFields",
+			"unevaluatedProperties": false,
+			"properties": {
+				"options": {
+					"items": {
+						"$ref": "#/$defs/choiceFields",
+						"unevaluatedProperties": false
+					}
+				}
+			}
+		},
+		"use": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["id", "use"],
+			"properties": {
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"use": {
+					"$ref": "#/$defs/id"
+				}
+			}
+		},
+		"sharedGroup": {
+			"type": "object",
+			"required": ["label", "mode", "options"],
+			"properties": {
+				"label": {
+					"$ref": "#/$defs/label"
+				},
+				"mode": {
+					"enum": ["single", "multi"]
+				},
+				"options": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"$ref": "#/$defs/choiceFields",
+						"unevaluatedProperties": false
+					}
+				},
+				"default": true,
+				"extras": {
+					"$ref": "#/$defs/extras"
+				}
+			},
+			"if": {
+				"properties": {
+					"mode": {
+						"const": "single"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"default": {
+						"$ref": "#/$defs/id"
+					}
+				}
+			},
+			"else": {
+				"properties": {
+					"default": {
+						"$ref": "#/$defs/ids"
+					}
+				}
+			},
+			"additionalProperties": false
+		},
+		"virtual": {
+			"$ref": "#/$defs/path",
+			"not": {
+				"pattern": "[A-Z]"
+			}
+		},
+		"paths": {
+			"type": "array",
+			"minItems": 1,
+			"uniqueItems": true,
+			"items": {
+				"$ref": "#/$defs/virtual"
+			}
+		},
+		"ports": {
+			"type": "object",
+			"minProperties": 1,
+			"propertyNames": {
+				"$ref": "#/$defs/id"
+			},
+			"additionalProperties": {
+				"$ref": "#/$defs/paths"
+			}
+		},
+		"layers": {
+			"$ref": "#/$defs/refs",
+			"minItems": 1
+		}
+	}
+}

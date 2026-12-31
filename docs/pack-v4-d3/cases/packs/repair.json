@@ -1,0 +1,50 @@
+{
+	"schema": 4,
+	"id": "repair",
+	"name": "repair",
+	"version": "1.0.0",
+	"layers": {
+		"lining": {
+			"files": {
+				"demo/lining.tex": "repair.bin"
+			}
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"entries": [
+					{
+						"id": "lining",
+						"label": "lining",
+						"targets": ["player", "partner"],
+						"dependencies": {
+							"school": ["=2.0.0"]
+						},
+						"equip": {
+							"mode": "patch",
+							"variants": [
+								{
+									"id": "default",
+									"label": "default",
+									"edits": [
+										{
+											"op": "override",
+											"slot": {
+												"key": 20
+											},
+											"expect": "school:skirt",
+											"local_paths": ["demo/lining.tex"],
+											"layers": ["lining"]
+										}
+									]
+								}
+							]
+						}
+					}
+				]
+			}
+		}
+	}
+}

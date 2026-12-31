@@ -1,0 +1,14 @@
+{
+	"schema": 4,
+	"id": "test",
+	"name": "Example",
+	"version": "1.0.0",
+	"extensionsRequired": ["std.future.v1"],
+	"extensions": {
+		"official": {
+			"std.future.v1": {
+				"example": true
+			}
+		}
+	}
+}

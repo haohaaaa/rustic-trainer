@@ -1,0 +1,22 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Direct",
+	"packs": {
+		"atlas": "1.1.0",
+		"school": "2.0.0"
+	},
+	"base": {
+		"parts": [
+			"atlas:base",
+			{
+				"part": "school:skirt",
+				"with": {
+					"dye": "black",
+					"length": "long"
+				}
+			}
+		]
+	},
+	"patches": []
+}

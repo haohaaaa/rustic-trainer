@@ -1,0 +1,171 @@
+{
+	"schema": 4,
+	"id": "school",
+	"version": "2.0.0",
+	"name": "School",
+	"layers": {
+		"white": {
+			"files": {
+				"demo/skirt.tex": "white.bin"
+			}
+		},
+		"black": {
+			"files": {
+				"demo/skirt.tex": "black.bin"
+			}
+		},
+		"hair": {
+			"files": {
+				"demo/hair.tex": "base.bin"
+			}
+		},
+		"normal": {
+			"files": {
+				"demo/normal.tex": "base_normal.bin"
+			}
+		},
+		"lining": {
+			"files": {
+				"demo/lining.tex": "lining.bin"
+			}
+		},
+		"hem_short": {
+			"files": {
+				"demo/hem_short.tex": "hem_short.bin"
+			}
+		},
+		"hem_long": {
+			"files": {
+				"demo/hem_long.tex": "hem_long.bin"
+			}
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"exports": {
+					"parts": ["skirt"]
+				},
+				"parts": {
+					"skirt": {
+						"key": 20,
+						"pfb": "demo/skirt.pfb",
+						"requires_fit": {
+							"lower_body": ["atlas:curvy"]
+						},
+						"groups": [
+							{
+								"id": "dye",
+								"label": "Dye",
+								"mode": "single",
+								"default": "white",
+								"options": [
+									{
+										"id": "white",
+										"label": "White",
+										"layers": ["white"]
+									},
+									{
+										"id": "black",
+										"label": "Black",
+										"layers": ["black"]
+									}
+								]
+							},
+							{
+								"id": "length",
+								"label": "length",
+								"mode": "single",
+								"options": [
+									{
+										"id": "short",
+										"label": "short",
+										"layers": ["hem_short"]
+									},
+									{
+										"id": "long",
+										"label": "long",
+										"models": {
+											"main": {
+												"pfb": "demo/long_skirt.pfb"
+											}
+										},
+										"layers": ["hem_long"]
+									}
+								]
+							}
+						],
+						"replaceable": {
+							"fabric": [
+								"demo/skirt.tex",
+								"demo/normal.tex",
+								"demo/hem_short.tex",
+								"demo/hem_long.tex"
+							]
+						},
+						"layers": ["normal", "lining"]
+					},
+					"hair": {
+						"key": 108,
+						"pfb": "demo/base.pfb",
+						"layers": ["hair"]
+					}
+				},
+				"entries": [
+					{
+						"id": "summer",
+						"label": "Summer",
+						"targets": ["player", "partner"],
+						"appearance": {
+							"kind": 110000
+						},
+						"dependencies": {
+							"atlas": ["^1.0.0"]
+						},
+						"recommended": {
+							"motion_bank": "ashley"
+						},
+						"groups": [
+							{
+								"id": "color",
+								"from": {
+									"part": "skirt",
+									"group": "dye"
+								}
+							},
+							{
+								"id": "length",
+								"from": {
+									"part": "skirt",
+									"group": "length"
+								}
+							}
+						],
+						"equip": {
+							"mode": "compose",
+							"base_parts": [
+								{
+									"as": "person",
+									"part": "atlas:base"
+								},
+								{
+									"as": "dress",
+									"part": "skirt",
+									"bind": {
+										"dye": "color",
+										"length": "length"
+									}
+								},
+								{
+									"as": "head_hair",
+									"part": "hair"
+								}
+							]
+						}
+					}
+				]
+			}
+		}
+	}
+}

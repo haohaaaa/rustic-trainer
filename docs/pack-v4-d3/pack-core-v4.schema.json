@@ -1,0 +1,211 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Runtime Pack 4 core (review draft 3)",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["schema", "id", "name", "version"],
+	"properties": {
+		"schema": {
+			"const": 4
+		},
+		"id": {
+			"$ref": "pack-types-v4.schema.json#/$defs/packId"
+		},
+		"version": {
+			"$ref": "pack-types-v4.schema.json#/$defs/version"
+		},
+		"name": {
+			"$ref": "pack-types-v4.schema.json#/$defs/label"
+		},
+		"author": {
+			"type": "string"
+		},
+		"description": {
+			"type": "string"
+		},
+		"preview": {
+			"$ref": "pack-types-v4.schema.json#/$defs/preview"
+		},
+		"dependencies": {
+			"$ref": "pack-types-v4.schema.json#/$defs/dependencies"
+		},
+		"overlay": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"dependencies": {
+					"$ref": "pack-types-v4.schema.json#/$defs/dependencies"
+				},
+				"base_layers": {
+					"$ref": "pack-types-v4.schema.json#/$defs/layers"
+				},
+				"groups": {
+					"$ref": "pack-types-v4.schema.json#/$defs/groups"
+				},
+				"rules": {
+					"$ref": "pack-types-v4.schema.json#/$defs/rules"
+				},
+				"presets": {
+					"$ref": "pack-types-v4.schema.json#/$defs/presets"
+				},
+				"constraints": {
+					"$ref": "pack-types-v4.schema.json#/$defs/constraints"
+				},
+				"replaceable": {
+					"$ref": "pack-types-v4.schema.json#/$defs/ports"
+				},
+				"overrides": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["overlay", "port", "layers"],
+						"properties": {
+							"overlay": {
+								"$ref": "pack-types-v4.schema.json#/$defs/packId"
+							},
+							"port": {
+								"$ref": "pack-types-v4.schema.json#/$defs/id"
+							},
+							"layers": {
+								"$ref": "pack-types-v4.schema.json#/$defs/layers"
+							}
+						}
+					}
+				}
+			},
+			"anyOf": [
+				{
+					"required": ["base_layers"]
+				},
+				{
+					"required": ["groups"]
+				},
+				{
+					"required": ["rules"]
+				},
+				{
+					"required": ["overrides"]
+				}
+			]
+		},
+		"layers": {
+			"type": "object",
+			"propertyNames": {
+				"$ref": "pack-types-v4.schema.json#/$defs/id"
+			},
+			"additionalProperties": {
+				"$ref": "#/$defs/layer"
+			}
+		},
+		"exports": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["layers"],
+			"properties": {
+				"layers": {
+					"$ref": "pack-types-v4.schema.json#/$defs/ids",
+					"minItems": 1
+				}
+			}
+		},
+		"extensionsRequired": {
+			"type": "array",
+			"uniqueItems": true,
+			"items": {
+				"$ref": "pack-types-v4.schema.json#/$defs/official"
+			}
+		},
+		"extensions": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"official": {
+					"type": "object",
+					"propertyNames": {
+						"$ref": "pack-types-v4.schema.json#/$defs/official"
+					},
+					"additionalProperties": {
+						"type": "object"
+					}
+				},
+				"vendor": {
+					"$ref": "pack-types-v4.schema.json#/$defs/vendor"
+				}
+			}
+		},
+		"extras": {
+			"$ref": "pack-types-v4.schema.json#/$defs/extras"
+		},
+		"shared_groups": {
+			"type": "object",
+			"minProperties": 1,
+			"propertyNames": {
+				"$ref": "pack-types-v4.schema.json#/$defs/id"
+			},
+			"additionalProperties": {
+				"$ref": "pack-types-v4.schema.json#/$defs/sharedGroup"
+			}
+		}
+	},
+	"anyOf": [
+		{
+			"required": ["overlay"]
+		},
+		{
+			"required": ["exports"]
+		},
+		{
+			"required": ["extensionsRequired", "extensions"],
+			"properties": {
+				"extensionsRequired": {
+					"minItems": 1
+				},
+				"extensions": {
+					"required": ["official"],
+					"properties": {
+						"official": {
+							"minProperties": 1
+						}
+					}
+				}
+			}
+		}
+	],
+	"$defs": {
+		"layer": {
+			"type": "object",
+			"additionalProperties": false,
+			"anyOf": [
+				{
+					"required": ["mount"]
+				},
+				{
+					"required": ["files"]
+				}
+			],
+			"properties": {
+				"mount": {
+					"$ref": "pack-types-v4.schema.json#/$defs/path"
+				},
+				"files": {
+					"type": "object",
+					"minProperties": 1,
+					"propertyNames": {
+						"$ref": "pack-types-v4.schema.json#/$defs/path",
+						"not": {
+							"pattern": "[A-Z]"
+						}
+					},
+					"additionalProperties": {
+						"$ref": "pack-types-v4.schema.json#/$defs/path"
+					}
+				},
+				"extras": {
+					"$ref": "pack-types-v4.schema.json#/$defs/extras"
+				}
+			}
+		}
+	}
+}

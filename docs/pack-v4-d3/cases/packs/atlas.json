@@ -1,0 +1,72 @@
+{
+	"schema": 4,
+	"id": "atlas",
+	"version": "1.1.0",
+	"name": "Atlas body",
+	"layers": {
+		"hud": {
+			"files": {
+				"demo/hud.tex": "hud.bin"
+			}
+		},
+		"skin": {
+			"files": {
+				"demo/skin.tex": "skin.bin"
+			}
+		},
+		"wet": {
+			"files": {
+				"demo/wet.tex": "wet.bin"
+			}
+		}
+	},
+	"overlay": {
+		"base_layers": ["hud"],
+		"replaceable": {
+			"display": ["demo/hud.tex"]
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"exports": {
+					"parts": ["base", "wet_body"],
+					"profiles": ["curvy", "flat"],
+					"dimensions": ["heel_height"]
+				},
+				"parts": {
+					"base": {
+						"members": [
+							{
+								"id": "body",
+								"key": 10,
+								"pfb": "demo/body.pfb"
+							},
+							{
+								"id": "head",
+								"key": 11,
+								"pfb": "demo/head.pfb"
+							}
+						],
+						"layers": ["skin"],
+						"provides": {
+							"upper_body": "atlas:curvy",
+							"lower_body": "atlas:curvy",
+							"legs": "atlas:curvy",
+							"feet": "vanilla:ashley"
+						}
+					},
+					"wet_body": {
+						"key": 10,
+						"pfb": "demo/body.pfb",
+						"dependencies": {
+							"atlas-fx": ["^1.0.0"]
+						},
+						"layers": ["wet", "atlas-fx:shader"]
+					}
+				}
+			}
+		}
+	}
+}
