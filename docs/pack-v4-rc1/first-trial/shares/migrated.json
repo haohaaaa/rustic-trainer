@@ -1,0 +1,19 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Weekend White Skirt with Matching Shoes (Migrated for coast-skirt 2.0.0)",
+	"packs": {
+		"weekend-set": "1.1.0",
+		"coast-skirt": "2.0.0"
+	},
+	"base": {
+		"pack": "weekend-set",
+		"entry": "default",
+		"selections": {
+			"bottom": "skirt",
+			"skirt_color": "white",
+			"shoes": "matching"
+		}
+	},
+	"patches": []
+}

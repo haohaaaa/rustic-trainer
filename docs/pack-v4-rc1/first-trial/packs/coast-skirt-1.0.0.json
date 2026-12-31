@@ -1,0 +1,66 @@
+{
+	"schema": 4,
+	"id": "coast-skirt",
+	"name": "Coast Skirt",
+	"version": "1.0.0",
+	"description": "Standalone reusable skirt with black and white colorways for weekend-set:regular lower body.",
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"layers": {
+		"skirt_model": {
+			"files": {
+				"trial/skirt.pfb.17": "assets/skirt.bin"
+			}
+		},
+		"skirt_black": {
+			"files": {
+				"trial/skirt.tex": "assets/black.bin"
+			}
+		},
+		"skirt_white": {
+			"files": {
+				"trial/skirt.tex": "assets/white.bin"
+			}
+		}
+	},
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"parts": {
+					"skirt": {
+						"label": "Coast Skirt",
+						"reusable": true,
+						"pfb": "trial/skirt.pfb",
+						"key": 20,
+						"layers": ["skirt_model"],
+						"requires_fit": {
+							"lower_body": ["weekend-set:regular"]
+						},
+						"groups": [
+							{
+								"id": "color",
+								"label": "Skirt Color",
+								"mode": "single",
+								"default": "black",
+								"options": [
+									{
+										"id": "black",
+										"label": "Black",
+										"layers": ["skirt_black"]
+									},
+									{
+										"id": "white",
+										"label": "White",
+										"layers": ["skirt_white"]
+									}
+								]
+							}
+						]
+					}
+				},
+				"exports": {
+					"parts": ["skirt"]
+				}
+			}
+		}
+	}
+}

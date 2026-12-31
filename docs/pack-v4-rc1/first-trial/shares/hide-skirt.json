@@ -1,0 +1,30 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Weekend Black Skirt with Matching Shoes",
+	"packs": {
+		"weekend-set": "1.0.0",
+		"coast-skirt": "1.1.0"
+	},
+	"base": {
+		"pack": "weekend-set",
+		"entry": "default",
+		"selections": {
+			"bottom": "skirt",
+			"skirt_color": "black",
+			"shoes": "matching"
+		}
+	},
+	"patches": [
+		{
+			"edits": [
+				{
+					"op": "hide",
+					"slot": {
+						"key": 20
+					}
+				}
+			]
+		}
+	]
+}
