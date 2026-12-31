@@ -1,0 +1,31 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Headphones, then long hair",
+	"packs": {
+		"atelier-outfit": "1.0.0",
+		"atelier-hair": "1.0.0"
+	},
+	"base": {
+		"pack": "atelier-outfit",
+		"entry": "valerie_casual",
+		"selections": {
+			"outfit_color": "navy",
+			"hair": "default",
+			"accessories": ["headset"]
+		}
+	},
+	"patches": [
+		{
+			"pack": "atelier-hair",
+			"entry": "apply_hair",
+			"variant": "valerie",
+			"selections": {
+				"style": "long",
+				"color": "blonde",
+				"fit": "normal",
+				"render": "card"
+			}
+		}
+	]
+}

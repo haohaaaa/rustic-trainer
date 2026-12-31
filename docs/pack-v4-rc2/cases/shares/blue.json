@@ -1,0 +1,37 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "blue",
+	"packs": {
+		"studio": "1.2.0",
+		"glaze": "1.0.0"
+	},
+	"base": {
+		"parts": [
+			{
+				"part": "studio:hair",
+				"with": {
+					"color": "blue"
+				}
+			}
+		]
+	},
+	"patches": [
+		{
+			"pack": "glaze",
+			"entry": "polish",
+			"variant": "standard",
+			"selections": {
+				"finish": "silk"
+			}
+		},
+		{
+			"pack": "glaze",
+			"entry": "polish",
+			"variant": "standard",
+			"selections": {
+				"finish": "frost"
+			}
+		}
+	]
+}

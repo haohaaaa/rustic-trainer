@@ -80,9 +80,11 @@ The Core reads pack archives with [`zip` 9.9.0](https://docs.rs/zip/9.9.0/zip/) 
 
 ## 按改动查阅
 
-- Runtime Pack 4 / 人物 6 / 分享 2 的 [RC1 候选基线](pack-v4-rc1/design-RESEARCH.md)尚未对外发布。普通作者从[作者入门](pack-v4-rc1/author-REFERENCE.md)和[模板迁移](pack-v4-rc1/changes-WORKFLOW.md)开始。维护者见[首次 AI 试写回应](pack-v4-rc1/first-trial-RESEARCH.md)、[样例复核](pack-v4-rc1/first-trial-VERIFICATION.md)及[实证记录方法](pack-v4-rc1/interop-WORKFLOW.md)。同题独立试写者只收[任务单](pack-v4-rc1/author-trial-WORKFLOW.md)列出的材料。
+- Runtime Pack 4 / 人物 6 / 分享 2 的 [RC2 设计冻结与迁移](pack-v4-rc2/design-RESEARCH.md)是当前候选基线。使用同目录的 [P 核心](pack-v4-rc2/pack-protocol-v4-SPEC.md)、[O 人物](pack-v4-rc2/character-outfit-v6-SPEC.md)、[X 分享](pack-v4-rc2/outfit-exchange-v2-SPEC.md)及五份 Schema。[验收记录](pack-v4-rc2/cases-VERIFICATION.md)覆盖旧输入和新增端口重绘。现行发布仍使用 Pack 3 与人物 5。
+- [RC1 历史基线](pack-v4-rc1/design-RESEARCH.md)保留原有[作者入门](pack-v4-rc1/author-REFERENCE.md)和[模板迁移](pack-v4-rc1/changes-WORKFLOW.md)。维护者见[首次 AI 试写回应](pack-v4-rc1/first-trial-RESEARCH.md)、[样例复核](pack-v4-rc1/first-trial-VERIFICATION.md)及[实证记录方法](pack-v4-rc1/interop-WORKFLOW.md)。同题独立试写者只收[任务单](pack-v4-rc1/author-trial-WORKFLOW.md)列出的材料。
 - 多角色装配与第三方重绘见[进阶作者指南](pack-v4-rc1/atelier-REFERENCE.md)。评估未来创作流程时，参阅[高能力 AI 协作假设与格式取舍](pack-v4-rc1/ai-authoring-RESEARCH.md)和[接手维护任务](pack-v4-rc1/atelier-handoff-WORKFLOW.md)。
 - 维护者可从[第七轮设计回应](pack-v4-rc1/round7-RESEARCH.md)进入[发布变更核对](pack-v4-rc1/release-review-VERIFICATION.md)和[连续交接试验](pack-v4-rc1/interop-WORKFLOW.md#人与-ai-协作维护)。主持人请分轮发题。
+- Atelier 首版盲测见[累积色板的设计判断](pack-v4-rc1/atelier-first-RESEARCH.md)和[首稿复核](pack-v4-rc1/atelier-first-VERIFICATION.md)。续作参与者只收主持人选定的材料。
 - 第四轮 Runtime Pack 协议审计从 [D4 独立任务](pack-v4-d4/audit-WORKFLOW.md) 与[场景输入](pack-v4-d4/scenarios-REFERENCE.md) 开始。推演后再对照 [D4 设计回应](pack-v4-d4/design-RESEARCH.md)、[迁移说明](pack-v4-d4/changes-WORKFLOW.md)和[验收矩阵](pack-v4-d4/cases-VERIFICATION.md)。格式仍待审计。
 - 第三轮 Runtime Pack 协议审计从 [D3 独立任务](pack-v4-d3/audit-WORKFLOW.md) 开始。维护者可直接查阅 [D3 设计与取舍](pack-v4-d3/design-RESEARCH.md)、[变化与迁移](pack-v4-d3/changes-WORKFLOW.md)及[验收矩阵](pack-v4-d3/cases-VERIFICATION.md)。候选草案尚未生效。
 - 复核第一轮审计后的架构取舍时，先读 [D2 提案](pack-v4-d2-architecture-RESEARCH.md)和[四包输入](pack-v4-d2-cases.json)，再对照[逐项回应](pack-v4-d2-response-RESEARCH.md)。[第二轮审计任务](pack-v4-d2-audit-WORKFLOW.md)可直接交给独立审计者。

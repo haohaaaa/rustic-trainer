@@ -1,0 +1,72 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Pack 4 with std.character_outfit.v6 (RC2)",
+	"$ref": "pack-core-v4.schema.json",
+	"properties": {
+		"extensions": {
+			"properties": {
+				"official": {
+					"propertyNames": {
+						"anyOf": [
+							{
+								"not": {
+									"pattern": "^std\\.character_outfit\\."
+								}
+							},
+							{
+								"const": "std.character_outfit.v6"
+							}
+						]
+					},
+					"properties": {
+						"std.character_outfit.v6": {
+							"$ref": "character-outfit-v6.schema.json"
+						}
+					}
+				}
+			}
+		},
+		"overlay": {
+			"$ref": "character-outfit-v6.schema.json#/$defs/localScopes"
+		}
+	},
+	"$defs": {
+		"hasOutfit": {
+			"required": ["extensions"],
+			"properties": {
+				"extensions": {
+					"required": ["official"],
+					"properties": {
+						"official": {
+							"required": ["std.character_outfit.v6"]
+						}
+					}
+				}
+			}
+		}
+	},
+	"if": {
+		"$ref": "#/$defs/hasOutfit"
+	},
+	"then": {
+		"required": ["extensionsRequired"],
+		"properties": {
+			"extensionsRequired": {
+				"contains": {
+					"const": "std.character_outfit.v6"
+				}
+			}
+		}
+	},
+	"else": {
+		"properties": {
+			"extensionsRequired": {
+				"not": {
+					"contains": {
+						"const": "std.character_outfit.v6"
+					}
+				}
+			}
+		}
+	}
+}

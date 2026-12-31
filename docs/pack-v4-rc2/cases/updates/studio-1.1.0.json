@@ -1,0 +1,64 @@
+{
+	"schema": 4,
+	"id": "studio",
+	"version": "1.1.0",
+	"name": "Studio Hair",
+	"layers": {
+		"gold": {
+			"files": {
+				"demo/gold_albm.tex": "assets/base/gold_albm.bin",
+				"demo/gold_nrmr.tex": "assets/base/gold_nrmr.bin"
+			}
+		},
+		"red": {
+			"files": {
+				"demo/red_albm.tex": "assets/base/red_albm.bin",
+				"demo/red_nrmr.tex": "assets/base/red_nrmr.bin"
+			}
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"exports": {
+					"parts": ["hair"]
+				},
+				"parts": {
+					"hair": {
+						"key": 9108,
+						"pfb": "demo/hair.pfb",
+						"replaceable": {
+							"dye": [
+								"demo/gold_albm.tex",
+								"demo/gold_nrmr.tex",
+								"demo/red_albm.tex",
+								"demo/red_nrmr.tex"
+							]
+						},
+						"groups": [
+							{
+								"id": "color",
+								"label": "Hair color",
+								"mode": "single",
+								"default": "gold",
+								"options": [
+									{
+										"id": "gold",
+										"label": "gold",
+										"layers": ["gold"]
+									},
+									{
+										"id": "red",
+										"label": "red",
+										"layers": ["red"]
+									}
+								]
+							}
+						]
+					}
+				}
+			}
+		}
+	}
+}

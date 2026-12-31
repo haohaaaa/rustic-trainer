@@ -1,0 +1,128 @@
+{
+	"schema": 4,
+	"id": "glaze",
+	"version": "1.0.0",
+	"name": "Studio Hair Finish",
+	"layers": {
+		"silk": {
+			"files": {
+				"demo/gold_albm.tex": "assets/silk/gold_albm.bin",
+				"demo/gold_nrmr.tex": "assets/silk/gold_nrmr.bin"
+			}
+		},
+		"silk_red": {
+			"files": {
+				"demo/red_albm.tex": "assets/silk/red_albm.bin",
+				"demo/red_nrmr.tex": "assets/silk/red_nrmr.bin"
+			}
+		},
+		"silk_blue": {
+			"files": {
+				"demo/blue_albm.tex": "assets/silk/blue_albm.bin",
+				"demo/blue_nrmr.tex": "assets/silk/blue_nrmr.bin"
+			}
+		},
+		"frost": {
+			"files": {
+				"demo/gold_albm.tex": "assets/frost/gold_albm.bin"
+			}
+		},
+		"frost_red": {
+			"files": {
+				"demo/red_albm.tex": "assets/frost/red_albm.bin"
+			}
+		},
+		"frost_blue": {
+			"files": {
+				"demo/blue_albm.tex": "assets/frost/blue_albm.bin"
+			}
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"entries": [
+					{
+						"id": "polish",
+						"label": "Hair finish",
+						"targets": ["player", "partner"],
+						"dependencies": {
+							"studio": ["^1.0.0"]
+						},
+						"equip": {
+							"mode": "patch",
+							"variants": [
+								{
+									"id": "standard",
+									"label": "Standard hair slot",
+									"slots": {
+										"hair": {
+											"key": 9108
+										}
+									}
+								}
+							]
+						},
+						"groups": [
+							{
+								"id": "finish",
+								"label": "Finish",
+								"mode": "single",
+								"default": "silk",
+								"options": [
+									{
+										"id": "silk",
+										"label": "Silk",
+										"edits": [
+											{
+												"op": "override",
+												"slot": "hair",
+												"expect": "studio:hair",
+												"port": "dye",
+												"layers": ["silk"],
+												"port_additions": [
+													{
+														"since": "1.1.0",
+														"layers": ["silk_red"]
+													},
+													{
+														"since": "1.2.0",
+														"layers": ["silk_blue"]
+													}
+												]
+											}
+										]
+									},
+									{
+										"id": "frost",
+										"label": "Frost (albedo only)",
+										"edits": [
+											{
+												"op": "override",
+												"slot": "hair",
+												"expect": "studio:hair",
+												"port": "dye",
+												"layers": ["frost"],
+												"port_additions": [
+													{
+														"since": "1.1.0",
+														"layers": ["frost_red"]
+													},
+													{
+														"since": "1.2.0",
+														"layers": ["frost_blue"]
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,29 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "gold",
+	"packs": {
+		"studio": "1.0.0",
+		"glaze": "1.0.0"
+	},
+	"base": {
+		"parts": [
+			{
+				"part": "studio:hair",
+				"with": {
+					"color": "gold"
+				}
+			}
+		]
+	},
+	"patches": [
+		{
+			"pack": "glaze",
+			"entry": "polish",
+			"variant": "standard",
+			"selections": {
+				"finish": "silk"
+			}
+		}
+	]
+}

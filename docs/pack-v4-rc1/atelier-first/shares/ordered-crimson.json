@@ -1,0 +1,50 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Valerie Streetwear with Ordered Crimson Hair, Silk Sheen & Glasses",
+	"packs": {
+		"atelier-outfit": "1.0.0",
+		"atelier-hair": "1.1.0",
+		"atelier-recolor": "1.1.0"
+	},
+	"base": {
+		"pack": "atelier-outfit",
+		"entry": "valerie_casual",
+		"selections": {
+			"outfit_color": "navy",
+			"hair": "default",
+			"accessories": []
+		},
+		"presentation": ["motion_bank"]
+	},
+	"patches": [
+		{
+			"pack": "atelier-hair",
+			"entry": "apply_hair",
+			"variant": "valerie",
+			"selections": {
+				"style": "long",
+				"color": "crimson",
+				"fit": "normal",
+				"render": "card"
+			}
+		},
+		{
+			"pack": "atelier-recolor",
+			"entry": "hair_sheen",
+			"variant": "valerie",
+			"selections": {
+				"finish": "silk_sheen",
+				"palette": "extended_1_1"
+			}
+		},
+		{
+			"edits": [
+				{
+					"op": "add",
+					"part": "atelier-outfit:glasses"
+				}
+			]
+		}
+	]
+}
