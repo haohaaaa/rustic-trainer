@@ -1,0 +1,4 @@
+{"schema":4,"id":"envelope","version":"1.0.0","name":"Envelope","layers":{"main":{"files":{"demo/reticle.tex":"reticle.bin"}}},"overlay":{"base_layers":["main"]},"extensions":null}
+{"schema":4,"id":"envelope","version":"1.0.0","name":"Envelope","layers":{"main":{"files":{"demo/reticle.tex":"reticle.bin"}}},"overlay":{"base_layers":["main"]},"extras":{"official":null}}
+{"schema":4,"id":"envelope","version":"1.0.0","name":"Envelope","layers":{"main":{"files":{"demo/reticle.tex":"reticle.bin"}}},"overlay":{"base_layers":["main"],"groups":[{"id":"color","label":"Color","mode":"single","options":[{"id":"white","label":"White","extensions":{"official":{"std.character_outfit.v6":{}}}}]}]}}
+{"schema":4,"id":"envelope","version":"1.0.0","name":"Envelope","layers":{"main":{"files":{"demo/reticle.tex":"reticle.bin"}}},"overlay":{"base_layers":["main"]},"extensions":{"official":{"std.character_outfit.v6":{}}},"extensionsRequired":["std.character_outfit.v6"]}

@@ -1,0 +1,27 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Repair",
+	"packs": {
+		"atlas": "1.1.0",
+		"school": "2.0.0",
+		"repair": "1.0.0"
+	},
+	"base": {
+		"pack": "school",
+		"entry": "summer",
+		"selections": {
+			"color": "white",
+			"length": "short"
+		},
+		"presentation": ["motion_bank"]
+	},
+	"patches": [
+		{
+			"pack": "repair",
+			"entry": "lining",
+			"variant": "default",
+			"selections": {}
+		}
+	]
+}

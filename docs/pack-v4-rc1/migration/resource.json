@@ -1,0 +1,16 @@
+{
+	"schema": 4,
+	"id": "example-resource",
+	"name": "Example resource (template)",
+	"version": "2.0.0",
+	"layers": {
+		"main": {
+			"files": {
+				"_example/resource.tex.143221013": "assets/placeholder.txt"
+			}
+		}
+	},
+	"overlay": {
+		"base_layers": ["main"]
+	}
+}

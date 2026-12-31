@@ -1,0 +1,29 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Tail",
+	"packs": {
+		"atlas": "1.1.0",
+		"school": "2.0.0",
+		"salon": "1.0.0"
+	},
+	"base": {
+		"pack": "school",
+		"entry": "summer",
+		"selections": {
+			"color": "white",
+			"length": "short"
+		},
+		"presentation": ["motion_bank"]
+	},
+	"patches": [
+		{
+			"pack": "salon",
+			"entry": "tail",
+			"variant": "ashley",
+			"selections": {
+				"color": "gold"
+			}
+		}
+	]
+}

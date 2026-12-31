@@ -1,0 +1,50 @@
+{
+	"schema": 4,
+	"id": "pastel",
+	"name": "pastel",
+	"version": "1.0.0",
+	"layers": {
+		"blue": {
+			"files": {
+				"demo/skirt.tex": "blue.bin"
+			}
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"entries": [
+					{
+						"id": "blue",
+						"label": "blue",
+						"targets": ["player", "partner"],
+						"dependencies": {
+							"school": ["^2.0.0"]
+						},
+						"equip": {
+							"mode": "patch",
+							"variants": [
+								{
+									"id": "default",
+									"label": "default",
+									"edits": [
+										{
+											"op": "override",
+											"slot": {
+												"key": 20
+											},
+											"expect": "school:skirt",
+											"port": "fabric",
+											"layers": ["blue"]
+										}
+									]
+								}
+							]
+						}
+					}
+				]
+			}
+		}
+	}
+}

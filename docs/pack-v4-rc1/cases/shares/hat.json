@@ -1,0 +1,12 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Hat",
+	"packs": {
+		"hatpack": "1.0.0"
+	},
+	"base": {
+		"parts": ["hatpack:hat"]
+	},
+	"patches": []
+}

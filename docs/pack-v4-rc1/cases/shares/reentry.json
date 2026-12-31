@@ -1,0 +1,22 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Re-entry",
+	"packs": {
+		"wardrobe": "1.1.0",
+		"atlas": "1.1.0",
+		"school": "2.0.0"
+	},
+	"base": {
+		"pack": "wardrobe",
+		"entry": "weekend",
+		"selections": {
+			"bottom": "skirt",
+			"color": "black",
+			"shoes": "match",
+			"len": "short",
+			"extras": []
+		}
+	},
+	"patches": []
+}

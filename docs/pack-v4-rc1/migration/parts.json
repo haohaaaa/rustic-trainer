@@ -1,0 +1,36 @@
+{
+	"schema": 4,
+	"id": "example-parts",
+	"name": "Example reusable body (template)",
+	"version": "2.0.0",
+	"layers": {
+		"body": {
+			"files": {
+				"_example/body.pfb.17": "assets/placeholder.txt"
+			}
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"parts": {
+					"body": {
+						"label": "Example body",
+						"pfb": "_example/body.pfb",
+						"preview": [],
+						"layers": ["body"],
+						"provides": {
+							"upper_body": "example-parts:body",
+							"lower_body": "example-parts:body"
+						}
+					}
+				},
+				"exports": {
+					"parts": ["body"],
+					"profiles": ["body"]
+				}
+			}
+		}
+	}
+}

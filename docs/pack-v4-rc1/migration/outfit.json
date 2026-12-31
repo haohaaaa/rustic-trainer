@@ -1,0 +1,38 @@
+{
+	"schema": 4,
+	"id": "example-outfit",
+	"name": "Example outfit (template)",
+	"version": "2.0.0",
+	"layers": {
+		"models": {
+			"files": {
+				"_example/outfit.pfb.17": "assets/placeholder.txt"
+			}
+		}
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"parts": {
+					"body": {
+						"pfb": "_example/outfit.pfb",
+						"preview": [],
+						"layers": ["models"]
+					}
+				},
+				"entries": [
+					{
+						"id": "default",
+						"label": "Example outfit",
+						"targets": ["player", "partner"],
+						"equip": {
+							"mode": "compose",
+							"base_parts": ["body"]
+						}
+					}
+				]
+			}
+		}
+	}
+}

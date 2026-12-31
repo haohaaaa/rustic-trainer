@@ -1,0 +1,78 @@
+{
+	"format": "re4r-outfit",
+	"version": 2,
+	"name": "Summer",
+	"packs": {
+		"atlas": "1.1.0",
+		"school": "2.0.0",
+		"salon": "1.0.0",
+		"ink": "1.0.0",
+		"pastel": "1.0.0",
+		"hatpack": "1.0.0"
+	},
+	"base": {
+		"pack": "school",
+		"entry": "summer",
+		"selections": {
+			"color": "white",
+			"length": "short"
+		},
+		"presentation": ["motion_bank"]
+	},
+	"patches": [
+		{
+			"pack": "salon",
+			"entry": "hair",
+			"variant": "ashley",
+			"selections": {
+				"cut": "short"
+			}
+		},
+		{
+			"edits": [
+				{
+					"op": "add",
+					"part": "hatpack:hat"
+				}
+			]
+		},
+		{
+			"edits": [
+				{
+					"op": "add",
+					"part": "salon:glasses"
+				}
+			]
+		},
+		{
+			"edits": [
+				{
+					"op": "hide",
+					"slot": {
+						"key": 40
+					}
+				}
+			]
+		},
+		{
+			"pack": "salon",
+			"entry": "hair",
+			"variant": "ashley",
+			"selections": {
+				"cut": "long"
+			}
+		},
+		{
+			"pack": "ink",
+			"entry": "red",
+			"variant": "fabric",
+			"selections": {}
+		},
+		{
+			"pack": "pastel",
+			"entry": "blue",
+			"variant": "default",
+			"selections": {}
+		}
+	]
+}
