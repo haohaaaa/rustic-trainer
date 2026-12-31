@@ -1,0 +1,91 @@
+{
+	"schema": 4,
+	"id": "atelier-school",
+	"name": "School",
+	"version": "2.0.0",
+	"layers": {
+		"trim": { "files": { "demo/trim.tex": "black.bin" } },
+		"white": { "files": { "demo/skirt.tex": "white.bin" } },
+		"hair": { "files": { "demo/hair.tex": "base.bin" } },
+		"badge": { "files": { "demo/badge.tex": "star.bin" } }
+	},
+	"groups": [
+		{
+			"id": "color",
+			"label": "Trim",
+			"mode": "single",
+			"options": [
+				{ "id": "black", "label": "Black", "layers": ["trim"] },
+				{ "id": "plain", "label": "Plain" }
+			]
+		}
+	],
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"parts": {
+					"skirt": {
+						"pfb": "demo/skirt.pfb",
+						"key": 20,
+						"compatible_profiles": ["atelier-body:small"]
+					},
+					"hair": { "pfb": "demo/base.pfb", "key": 108, "layers": ["hair"] }
+				},
+				"entries": [
+					{
+						"id": "summer",
+						"label": "Summer",
+						"targets": ["player", "partner"],
+						"dependencies": { "atelier-body": [">=1.0.0 <2.0.0"] },
+						"appearance": { "kind": 110000, "profile": "atelier-body:small" },
+						"recommended": { "motion_bank": "ashley" },
+						"equip": {
+							"mode": "compose",
+							"base_parts": ["atelier-body:body", "hair"]
+						},
+						"groups": [
+							{
+								"id": "color",
+								"label": "Skirt",
+								"mode": "single",
+								"options": [
+									{
+										"id": "white",
+										"label": "White",
+										"parts": ["skirt"],
+										"layers": ["white"]
+									},
+									{ "id": "plain", "label": "Plain", "parts": ["skirt"] }
+								]
+							},
+							{
+								"id": "detail",
+								"label": "Detail",
+								"mode": "multi",
+								"options": [
+									{ "id": "star", "label": "Star" },
+									{ "id": "pin", "label": "Pin" }
+								]
+							}
+						],
+						"rules": [
+							{
+								"when": { "detail": { "all": ["star"], "none": ["pin"] } },
+								"parts": ["skirt"],
+								"layers": ["badge"]
+							}
+						],
+						"presets": [
+							{
+								"id": "plain",
+								"label": "Plain",
+								"selections": { "color": "plain", "detail": [] }
+							}
+						]
+					}
+				]
+			}
+		}
+	}
+}

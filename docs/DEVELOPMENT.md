@@ -38,6 +38,7 @@ pnpm smoke --no-dev           # 仅验证当前运行中的 Core 与 Lua 桥接
 ```
 
 **游戏目录与日志定位**：
+
 - `pnpm dev` 会优先从在线 `status.reload.staging_path` 自动识别游戏目录并缓存到 `dist/.re4r-dev.json`；若游戏未启动且缓存不存在，可传入 `--game-dir "<SteamLibrary>\steamapps\common\RESIDENT EVIL 4  BIOHAZARD RE4"`。
 - `re2_framework_log.txt` 位于游戏根目录，在线时可直接用 `pnpm debug logs 100 --reframework --grep <pattern>` 查看。
 - 本地参考仓库缓存（`repository/installed/`）仅属于个人环境，普通贡献者按需克隆即可。
@@ -79,6 +80,7 @@ The Core reads pack archives with [`zip` 9.9.0](https://docs.rs/zip/9.9.0/zip/) 
 
 ## 按改动查阅
 
+- 评审下一代 Runtime Pack 开放协议时，从 [Pack 4 设计草案与评审入口](pack-v4-design-RESEARCH.md) 查阅三份候选 SPEC、Schema、迁移说明和互操作案例。草案尚未生效，现行发布仍使用下方的 Schema 3 与人物 v5。
 - 修改玩家、战斗、背包、世界或佣兵等游戏内控件时，查阅[游戏操作 `DETAIL_SPEC`](re4r-gameplay-SPEC.md)。
 - 使用 Lua、CDB、ProcDump 或地形探针时，查阅[调试 `TOOLING`](re4r-debug-TOOLING.md)。修改 Debug CLI 或 JSON-RPC 契约时，先读[调试 `TOPIC_SPEC`](re4r-debug-SPEC.md)。
 - 修改原生调用、界面输入、渲染或地形逻辑时，查阅 [`PITFALL`](re4r-PITFALL.md)。查找源码、日志位置、SDK 导出或本地检出时，使用[调试 `REFERENCE`](re4r-debug-REFERENCE.md)。

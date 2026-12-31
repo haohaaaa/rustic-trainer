@@ -1,0 +1,30 @@
+{
+	"schema": 4,
+	"id": "atelier-body",
+	"name": "Body",
+	"version": "1.1.0",
+	"dependencies": { "atelier-skin": ["^1.0.0"] },
+	"overlay": true,
+	"base_layers": ["hud"],
+	"layers": {
+		"hud": { "files": { "demo/hud.tex": "hud.bin" } },
+		"mesh": { "files": { "demo/body.pfb.17": "body.bin" } }
+	},
+	"extensionsRequired": ["std.character_outfit.v6"],
+	"extensions": {
+		"official": {
+			"std.character_outfit.v6": {
+				"exports": { "parts": ["body"], "profiles": ["small"] },
+				"parts": {
+					"body": {
+						"pfb": "demo/body.pfb",
+						"key": 10,
+						"reusable": true,
+						"layers": ["mesh", "atelier-skin:skin"],
+						"provides_profile": "atelier-body:small"
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,287 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "std.character_outfit.v6 (review draft 1)",
+	"type": "object",
+	"additionalProperties": false,
+	"anyOf": [{ "required": ["entries"] }, { "required": ["exports"] }],
+	"properties": {
+		"parts": {
+			"type": "object",
+			"minProperties": 1,
+			"propertyNames": { "$ref": "pack-types-v4.schema.json#/$defs/id" },
+			"additionalProperties": { "$ref": "#/$defs/part" }
+		},
+		"part_sets": {
+			"type": "object",
+			"propertyNames": { "$ref": "pack-types-v4.schema.json#/$defs/id" },
+			"additionalProperties": {
+				"$ref": "pack-types-v4.schema.json#/$defs/ids",
+				"minItems": 2
+			}
+		},
+		"exports": {
+			"type": "object",
+			"additionalProperties": false,
+			"minProperties": 1,
+			"properties": {
+				"parts": {
+					"$ref": "pack-types-v4.schema.json#/$defs/ids",
+					"minItems": 1
+				},
+				"profiles": {
+					"$ref": "pack-types-v4.schema.json#/$defs/ids",
+					"minItems": 1
+				}
+			}
+		},
+		"entries": {
+			"type": "array",
+			"minItems": 1,
+			"items": { "$ref": "#/$defs/entry" }
+		}
+	},
+	"$defs": {
+		"u32": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+		"kind": { "$ref": "#/$defs/u32", "minimum": 1 },
+		"kinds": {
+			"type": "array",
+			"minItems": 1,
+			"uniqueItems": true,
+			"items": { "$ref": "#/$defs/kind" }
+		},
+		"pfb": {
+			"$ref": "pack-types-v4.schema.json#/$defs/path",
+			"pattern": "\\.[pP][fF][bB]$"
+		},
+		"profile": { "type": "string", "pattern": "^[a-z0-9_-]+:[a-z0-9_-]+$" },
+		"profiles": {
+			"type": "array",
+			"minItems": 1,
+			"uniqueItems": true,
+			"items": { "$ref": "#/$defs/profile" }
+		},
+		"part": {
+			"type": "object",
+			"required": ["pfb"],
+			"additionalProperties": false,
+			"properties": {
+				"pfb": { "$ref": "#/$defs/pfb" },
+				"key": { "$ref": "#/$defs/u32" },
+				"label": { "$ref": "pack-types-v4.schema.json#/$defs/label" },
+				"preview": { "$ref": "pack-types-v4.schema.json#/$defs/preview" },
+				"reusable": { "type": "boolean", "default": false },
+				"layers": { "$ref": "pack-types-v4.schema.json#/$defs/refs" },
+				"initial_parts_off": {
+					"type": "array",
+					"uniqueItems": true,
+					"items": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+				},
+				"strands": { "type": "boolean" },
+				"provides_profile": { "$ref": "#/$defs/profile" },
+				"compatible_profiles": { "$ref": "#/$defs/profiles" },
+				"extras": { "$ref": "pack-types-v4.schema.json#/$defs/extras" }
+			}
+		},
+		"slot": {
+			"type": "object",
+			"required": ["key"],
+			"additionalProperties": false,
+			"properties": {
+				"key": { "$ref": "#/$defs/u32" },
+				"pfb": { "$ref": "#/$defs/pfb" }
+			}
+		},
+		"edit": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["op"],
+			"properties": {
+				"op": { "enum": ["add", "hide", "replace"] },
+				"part": { "$ref": "pack-types-v4.schema.json#/$defs/ref" },
+				"slot": { "$ref": "#/$defs/slot" }
+			},
+			"oneOf": [
+				{
+					"properties": { "op": { "const": "add" } },
+					"required": ["part"],
+					"not": { "required": ["slot"] }
+				},
+				{
+					"properties": { "op": { "const": "hide" } },
+					"required": ["slot"],
+					"not": { "required": ["part"] }
+				},
+				{
+					"properties": { "op": { "const": "replace" } },
+					"required": ["slot", "part"]
+				}
+			]
+		},
+		"variant": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["id", "label", "edits"],
+			"properties": {
+				"id": { "$ref": "pack-types-v4.schema.json#/$defs/id" },
+				"label": { "$ref": "pack-types-v4.schema.json#/$defs/label" },
+				"match": {
+					"type": "object",
+					"additionalProperties": false,
+					"minProperties": 1,
+					"properties": {
+						"character_kinds": { "$ref": "#/$defs/kinds" },
+						"appearance_kinds": { "$ref": "#/$defs/kinds" }
+					}
+				},
+				"compatible_profiles": { "$ref": "#/$defs/profiles" },
+				"dependencies": {
+					"$ref": "pack-types-v4.schema.json#/$defs/dependencies"
+				},
+				"layers": { "$ref": "pack-types-v4.schema.json#/$defs/refs" },
+				"edits": {
+					"type": "array",
+					"minItems": 1,
+					"items": { "$ref": "#/$defs/edit" }
+				}
+			}
+		},
+		"equip": {
+			"type": "object",
+			"required": ["mode"],
+			"additionalProperties": false,
+			"properties": {
+				"mode": { "enum": ["compose", "vanilla_preset", "patch"] },
+				"base_parts": { "$ref": "pack-types-v4.schema.json#/$defs/refs" },
+				"preset_id": { "$ref": "#/$defs/u32" },
+				"variants": {
+					"type": "array",
+					"minItems": 1,
+					"items": { "$ref": "#/$defs/variant" }
+				}
+			},
+			"dependentSchemas": {
+				"base_parts": { "properties": { "mode": { "const": "compose" } } },
+				"preset_id": {
+					"properties": { "mode": { "const": "vanilla_preset" } }
+				},
+				"variants": { "properties": { "mode": { "const": "patch" } } }
+			},
+			"if": { "properties": { "mode": { "const": "patch" } } },
+			"then": { "required": ["variants"] }
+		},
+		"appearance": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind"],
+			"properties": {
+				"kind": { "$ref": "#/$defs/kind" },
+				"profile": { "$ref": "#/$defs/profile" }
+			}
+		},
+		"recommended": {
+			"type": "object",
+			"minProperties": 1,
+			"additionalProperties": false,
+			"properties": {
+				"skeleton": {
+					"enum": [
+						"original",
+						"ada",
+						"ada_heels",
+						"ada_flat",
+						"ashley",
+						"ashley_flat",
+						"ashley_heels"
+					]
+				},
+				"motion_bank": { "enum": ["original", "ada", "ashley"] },
+				"action_voice": { "enum": ["original", "ada", "ashley"] }
+			}
+		},
+		"composeGroups": {
+			"type": "array",
+			"items": {
+				"$ref": "pack-types-v4.schema.json#/$defs/groupFields",
+				"unevaluatedProperties": false,
+				"properties": {
+					"options": {
+						"items": {
+							"$ref": "pack-types-v4.schema.json#/$defs/choiceFields",
+							"unevaluatedProperties": false,
+							"properties": {
+								"parts": { "$ref": "pack-types-v4.schema.json#/$defs/refs" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"composeRules": {
+			"type": "array",
+			"items": {
+				"$ref": "pack-types-v4.schema.json#/$defs/ruleFields",
+				"unevaluatedProperties": false,
+				"properties": {
+					"parts": { "$ref": "pack-types-v4.schema.json#/$defs/refs" }
+				}
+			}
+		},
+		"entry": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["id", "label", "targets", "equip"],
+			"properties": {
+				"id": { "$ref": "pack-types-v4.schema.json#/$defs/id" },
+				"label": { "$ref": "pack-types-v4.schema.json#/$defs/label" },
+				"targets": {
+					"type": "array",
+					"minItems": 1,
+					"uniqueItems": true,
+					"items": { "enum": ["player", "partner"] }
+				},
+				"preview": { "$ref": "pack-types-v4.schema.json#/$defs/preview" },
+				"dependencies": {
+					"$ref": "pack-types-v4.schema.json#/$defs/dependencies"
+				},
+				"base_layers": { "$ref": "pack-types-v4.schema.json#/$defs/refs" },
+				"equip": { "$ref": "#/$defs/equip" },
+				"appearance": { "$ref": "#/$defs/appearance" },
+				"recommended": { "$ref": "#/$defs/recommended" },
+				"groups": true,
+				"rules": true,
+				"presets": { "$ref": "pack-types-v4.schema.json#/$defs/presets" },
+				"extensions": {
+					"$ref": "pack-types-v4.schema.json#/$defs/localExtensions"
+				},
+				"extras": { "$ref": "pack-types-v4.schema.json#/$defs/extras" }
+			},
+			"if": {
+				"properties": {
+					"equip": { "properties": { "mode": { "const": "compose" } } }
+				}
+			},
+			"then": {
+				"properties": {
+					"groups": { "$ref": "#/$defs/composeGroups" },
+					"rules": { "$ref": "#/$defs/composeRules" }
+				}
+			},
+			"else": {
+				"properties": {
+					"groups": { "$ref": "pack-types-v4.schema.json#/$defs/groups" },
+					"rules": { "$ref": "pack-types-v4.schema.json#/$defs/rules" }
+				}
+			},
+			"allOf": [
+				{
+					"if": {
+						"properties": {
+							"equip": { "properties": { "mode": { "const": "patch" } } }
+						}
+					},
+					"then": { "not": { "required": ["appearance"] } }
+				}
+			]
+		}
+	}
+}

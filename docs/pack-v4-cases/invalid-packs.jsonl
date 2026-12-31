@@ -1,0 +1,10 @@
+{"schema":4,"id":"vanilla","name":"X","version":"1.0.0","overlay":true,"base_layers":["a"],"layers":{"a":{"mount":"assets"}}}
+{"schema":4,"id":"x","name":"X","version":"1.0.0","extensions":{"official":{"std.character_outfit.v6":{"exports":{"profiles":["a"]}}}}}
+{"schema":4,"id":"x","name":"X","version":"1.0.0","overlay":true,"groups":[{"id":"a","label":"A","mode":"multi","options":[{"id":"a","label":"A","parts":["body"]}]}]}
+{"schema":4,"id":"x","name":"X","version":"1.0.0","extensionsRequired":["std.character_outfit.v6"],"extensions":{"official":{"std.character_outfit.v6":{"entries":[{"id":"a","label":"A","targets":["player"],"equip":{"mode":"vanilla_preset","variants":[{"id":"v","label":"V","edits":[{"op":"hide","slot":{"key":1}}]}]}}]}}}}
+{"schema":4,"id":"x","name":"X","version":"1.0.0","extensionsRequired":["std.character_outfit.v6"],"extensions":{"official":{"std.character_outfit.v6":{"entries":[{"id":"a","label":"A","targets":["player"],"equip":{"mode":"patch","variants":[{"id":"v","label":"V","edits":[{"op":"hide","slot":{"key":1},"part":"p"}]}]}}]}}}}
+{"schema":4,"id":"x","name":"X","version":"1.0.0","overlay":true,"dependencies":{"a":["^1.2"]}}
+{"schema":4,"id":"x","name":"X","version":"1.0.0","overlay":true,"rules":[{"when":{"a":{"all":[]}}}]}
+{"schema":4,"id":"x","name":"X","version":"1.0.0","overlay":true,"groups":[{"id":"a","label":"A","mode":"single","options":[{"id":"a","label":"A","typo":true}]}]}
+{"schema":4,"id":"x","name":"X","version":"1.0.0","extensionsRequired":["std.character_outfit.v6"],"extensions":{"official":{"std.character_outfit.v6":{"entries":[{"id":"a","label":"A","targets":["player"],"equip":{"mode":"vanilla_preset"},"rules":[{"when":{"a":"b"},"parts":["body"]}]}]}}}}
+{"schema":4,"id":"x","name":"X","version":"1.0.0","overlay":true,"layers":{"a":{"files":{"Demo.tex":"a.bin"}}}}

@@ -1,0 +1,9 @@
+{
+	"schema": 4,
+	"id": "mini-overlay",
+	"version": "1.0.0",
+	"name": "Reticle",
+	"overlay": true,
+	"base_layers": ["main"],
+	"layers": { "main": { "mount": "assets" } }
+}
